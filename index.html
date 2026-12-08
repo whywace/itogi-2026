@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>viwace × vi.txt — Итоги года 2026</title>
+  <meta name="description" content="Итоги 2026 года каналов viwace и vi.txt: статистика, ночной ритм, смена ников, релизы и находки года." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="mode-deck fx-on">
+  <a class="skip-link" href="#stage">Перейти к содержанию</a>
+
+  <!-- Inline Monochrome Optical Glass SVG Filters -->
+  <svg class="svg-defs" aria-hidden="true" width="0" height="0">
+    <defs>
+      <filter id="glass-refract-lens" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.026" numOctaves="2" seed="7" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="9" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+
+      <filter id="glass-refract-prism" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.016 0.014" numOctaves="1" seed="14" result="prismNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="prismNoise" scale="4.5" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Architectural Drafting Grid Backdrop -->
+  <div class="draft-grid" aria-hidden="true">
+    <span class="crosshair ch-tl">+</span>
+    <span class="crosshair ch-tr">+</span>
+    <span class="crosshair ch-bl">+</span>
+    <span class="crosshair ch-br">+</span>
+  </div>
+
+  <!-- Smooth Monochrome Optical Sweep Curtain -->
+  <div class="glass-curtain" id="glass-curtain" aria-hidden="true"></div>
+
+  <!-- Minimal Top HUD -->
+  <header class="top-hud" role="banner">
+    <button type="button" class="brand-mark" id="brand-home" aria-label="В начало">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span class="mono">viwace × vi.txt</span>
+      <span class="mono muted">// 2026</span>
+    </button>
+
+    <div class="hud-progress-wrap" aria-label="Прогресс просмотра">
+      <span class="mono hud-counter" id="hud-counter">[ 00 / 08 ]</span>
+      <div class="hud-bar-track">
+        <div class="hud-bar-fill" id="hud-bar-fill"></div>
+      </div>
+      <span class="mono hud-chapter-name" id="hud-chapter-name">ОБЛОЖКА</span>
+    </div>
+
+    <div class="hud-actions">
+      <button type="button" class="pill-btn pill-accent" id="toggle-mode" aria-pressed="true" title="Режим презентации или скролла">
+        <span class="mono" id="toggle-mode-label">СЛАЙДЫ</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Right Vertical Chapter Index Rail -->
+  <nav class="side-rail" id="side-rail" aria-label="Навигация по главам"></nav>
+
+  <!-- Bottom-Right Minimal Deck Arrows -->
+  <div class="deck-controls" id="deck-controls" aria-label="Переключение слайдов">
+    <button type="button" class="nav-arrow" id="prev-slide" aria-label="Предыдущий раздел">↑</button>
+    <button type="button" class="nav-arrow" id="next-slide" aria-label="Следующий раздел">↓</button>
+  </div>
+
+  <!-- Main Stage -->
+  <main class="stage" id="stage" tabindex="-1">
+
+    <!-- 00 // COVER -->
+    <section class="chapter is-active" data-chapter="0" data-label="ОБЛОЖКА" id="chapter-0">
+      <canvas class="ascii-bg-canvas" id="ascii-cover" aria-hidden="true"></canvas>
+
+      <div class="chapter-inner cover-layout">
+        <div class="cover-top-meta mono reveal-item">
+          <span>[ 00 // ВЫГРУЗКА 01.01 — 08.12.2026 ]</span>
+          <span class="meta-hint">скролл · стрелки · пробел</span>
+        </div>
+
+        <div class="cover-center">
+          <div class="cover-hero-stack reveal-item">
+            <h1 class="cover-title-visual" aria-label="viwace и vi.txt — Итоги года 2026">2026</h1>
+            <canvas class="pixel-logo-canvas" id="pixel-logo-2026" aria-hidden="true"></canvas>
+            <div class="cover-glass-strip" aria-hidden="true"></div>
+          </div>
+
+          <div class="cover-glass-bar reveal-item">
+            <div class="cover-subline">
+              <strong class="display-sub">VIWACE × VI.TXT</strong>
+              <p class="lead-copy">Два канала, 615 постов и год, за который всё успело пару раз перевернуться.</p>
+            </div>
+            <button type="button" class="cta-btn" id="start-deck">
+              <span>Листать итоги</span>
+              <span class="mono" aria-hidden="true">↓</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="cover-telemetry reveal-item" id="cover-telemetry">
+          <!-- populated by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 01 // TWO CHANNELS & MONTHLY ACTIVITY -->
+    <section class="chapter" data-chapter="1" data-label="ДВА КАНАЛА" id="chapter-1">
+      <div class="chapter-inner">
+        <div class="chapter-head reveal-item">
+          <div>
+            <div class="mono ch-index" data-scramble="[ 01 // ДВА КАНАЛА ]">[ 01 // ДВА КАНАЛА ]</div>
+            <h2 class="ch-title">Витрина и черновик</h2>
+          </div>
+          <p class="ch-desc">Основной <code>viwace</code> остался про работы, музыку и обложки. А 10 января появился <code>vi.txt</code> — туда посыпались ночные мысли, спойлеры, мемы и всё, что не влезало в формат.</p>
+        </div>
+
+        <div class="split-channels reveal-item" id="channel-duet">
+          <!-- populated by app.js -->
+        </div>
+
+        <div class="chart-panel reveal-item">
+          <div class="panel-bar">
+            <div class="mono panel-title">ПОСТЫ ПО МЕСЯЦАМ · 2026</div>
+            <div class="segmented" role="tablist" aria-label="Режим диаграммы">
+              <button type="button" class="seg-btn is-active" data-chart-mode="stack" role="tab" aria-selected="true">СТЕК</button>
+              <button type="button" class="seg-btn" data-chart-mode="compare" role="tab" aria-selected="false">СРАВНЕНИЕ</button>
+              <button type="button" class="seg-btn" data-chart-mode="ascii" role="tab" aria-selected="false">ASCII</button>
+            </div>
+          </div>
+          <div class="monthly-chart-host" id="monthly-chart"></div>
+          <div class="panel-foot mono">
+            <span>Пик viwace: Март (46)</span>
+            <span>Пик vi.txt: Август (145)</span>
+            <span id="monthly-hover-readout">Наведите на столбец</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 // CHRONOLOGY 2026 -->
+    <section class="chapter" data-chapter="2" data-label="ХРОНИКА" id="chapter-2">
+      <div class="chapter-inner">
+        <div class="chapter-head reveal-item">
+          <div>
+            <div class="mono ch-index" data-scramble="[ 02 // ЧТО БЫЛО В 2026 ]">[ 02 // ЧТО БЫЛО В 2026 ]</div>
+            <h2 class="ch-title">Хроника года</h2>
+          </div>
+          <div class="segmented" id="timeline-filters" role="tablist" aria-label="Фильтр по кварталам">
+            <button type="button" class="seg-btn is-active" data-q="ALL">ВСЕ</button>
+            <button type="button" class="seg-btn" data-q="Q1">Q1</button>
+            <button type="button" class="seg-btn" data-q="Q2">Q2</button>
+            <button type="button" class="seg-btn" data-q="Q3">Q3</button>
+            <button type="button" class="seg-btn" data-q="Q4">Q4</button>
+          </div>
+        </div>
+
+        <div class="timeline-grid reveal-item" id="timeline-grid">
+          <!-- populated by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 // NIGHT RHYTHM & 342-DAY MATRIX -->
+    <section class="chapter" data-chapter="3" data-label="НОЧНОЙ РИТМ" id="chapter-3">
+      <div class="chapter-inner">
+        <div class="chapter-head reveal-item">
+          <div>
+            <div class="mono ch-index" data-scramble="[ 03 // КОГДА ЭТО ПИСАЛОСЬ ]">[ 03 // КОГДА ЭТО ПИСАЛОСЬ ]</div>
+            <h2 class="ch-title">Всё случается в 02:00</h2>
+          </div>
+          <p class="ch-desc">Больше половины постов за год — 60.8% — вышли с десяти вечера до шести утра. В <code>vi.txt</code> ночью вообще почти две трети, а выходные стабильно живее будней.</p>
+        </div>
+
+        <div class="rhythm-grid reveal-item">
+          <div class="rhythm-left">
+            <div class="panel-bar">
+              <div class="mono panel-title">ЧАСЫ АКТИВНОСТИ · 24Ч</div>
+              <div class="mono muted" id="hourly-readout">02:00 — 115 постов</div>
+            </div>
+            <div class="hourly-clock-wrap" id="hourly-clock"></div>
+            <div class="weekday-strip" id="weekday-strip"></div>
+          </div>
+
+          <div class="rhythm-right">
+            <div class="panel-bar">
+              <div class="mono panel-title">КАЛЕНДАРЬ ГОДА · 342 ДНЯ (01.01 — 08.12)</div>
+              <div class="mono muted" id="matrix-readout">171 активный день</div>
+            </div>
+            <div class="year-matrix-wrap" id="year-matrix"></div>
+            <div class="matrix-stats mono" id="matrix-stats"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 // EVOLUTION OF THE NAME -->
+    <section class="chapter" data-chapter="4" data-label="СМЕНА НИКОВ" id="chapter-4">
+      <div class="chapter-inner">
+        <div class="chapter-head reveal-item">
+          <div>
+            <div class="mono ch-index" data-scramble="[ 04 // СМЕНА НИКОВ ]">[ 04 // СМЕНА НИКОВ ]</div>
+            <h2 class="ch-title">Девять названий до viwace</h2>
+          </div>
+          <p class="ch-desc">С января 2025-го канал переименовывали восемь раз — от «ментольный» и <code>listva.png</code> до <code>whyw∆ce</code>, пока 12 октября не осталось короткое <code>viwace</code>.</p>
+        </div>
+
+        <div class="identity-stage reveal-item">
+          <div class="identity-prism glass-card" id="identity-prism">
+            <div class="prism-top mono">
+              <span id="id-era-badge">2025→2026</span>
+              <span id="id-date-badge">2026-10-12</span>
+            </div>
+            <div class="prism-wordmark" id="id-wordmark">viwace</div>
+            <p class="prism-note" id="id-note"></p>
+            <div class="prism-origin mono">
+              откуда ник: mogilone → waylone → lungway + lungwhy + wace («вайб облаков и чего-то мягкого»)
+            </div>
+          </div>
+
+          <div class="identity-rail" id="identity-rail" role="listbox" aria-label="Этапы смены имени">
+            <!-- populated by app.js -->
+          </div>
+        </div>
+
+        <div class="vitxt-branch reveal-item" id="vitxt-branch">
+          <!-- populated by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 // RELEASES & TOOLS (BAYER PIXEL ART) -->
+    <section class="chapter" data-chapter="5" data-label="РЕЛИЗЫ И СОФТ" id="chapter-5">
+      <div class="chapter-inner">
+        <div class="chapter-head reveal-item">
+          <div>
+            <div class="mono ch-index" data-scramble="[ 05 // ЧТО ВЫШЛО ]">[ 05 // ЧТО ВЫШЛО ]</div>
+            <h2 class="ch-title">Альбомы и свой софт</h2>
+          </div>
+          <p class="ch-desc">Шесть главных штук за год — от своего движка до альбомов. Если навести на пиксельную картинку, она наведёт резкость.</p>
+        </div>
+
+        <div class="releases-grid reveal-item" id="releases-grid">
+          <!-- populated by app.js + effects.js -->
+        </div>
+
+        <div class="microsites-strip mono reveal-item">
+          <span class="muted">САЙТЫ ЗА ГОД:</span>
+          <span>whywace.surge.sh</span>
+          <span>floranoise.neocities.org</span>
+          <span>waceflow.surge.sh</span>
+          <span>wacetime.surge.sh</span>
+          <span>wacemultiverse.surge.sh</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 // CONTENT ANATOMY -->
+    <section class="chapter" data-chapter="6" data-label="ФОРМАТЫ И СЛОВА" id="chapter-6">
+      <div class="chapter-inner">
+        <div class="chapter-head reveal-item">
+          <div>
+            <div class="mono ch-index" data-scramble="[ 06 // ИЗ ЧЕГО СОБРАН ГОД ]">[ 06 // ИЗ ЧЕГО СОБРАН ГОД ]</div>
+            <h2 class="ch-title">Форматы, реакции и слова</h2>
+          </div>
+          <p class="ch-desc">За неполный год набежало 10 400 слов, 235 картинок, 29 аудио и 1 324 реакции. А в <code>vi.txt</code> главным тотемом неожиданно стал кит 🐳.</p>
+        </div>
+
+        <div class="anatomy-grid reveal-item">
+          <div class="anatomy-col">
+            <div class="panel-bar">
+              <div class="mono panel-title">СОСТАВ ПОСТОВ · 615</div>
+            </div>
+            <div id="media-breakdown"></div>
+
+            <div class="panel-bar" style="margin-top: 18px;">
+              <div class="mono panel-title">РЕАКЦИИ · 1 324 ШТ.</div>
+            </div>
+            <div id="reaction-dna"></div>
+          </div>
+
+          <div class="anatomy-col">
+            <div class="panel-bar">
+              <div class="mono panel-title">БОЛЬШЕ ВСЕГО РЕАКЦИЙ</div>
+            </div>
+            <div id="top-posts-list"></div>
+          </div>
+
+          <div class="anatomy-col">
+            <div class="panel-bar">
+              <div class="mono panel-title">ЧАСТЫЕ СЛОВА · ASCII</div>
+            </div>
+            <div id="lexicon-ascii"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 // ARTIFACTS, FACTS & QUOTES -->
+    <section class="chapter" data-chapter="7" data-label="НАХОДКИ И ЦИТАТЫ" id="chapter-7">
+      <div class="chapter-inner">
+        <div class="chapter-head reveal-item">
+          <div>
+            <div class="mono ch-index" data-scramble="[ 07 // НАХОДКИ И ЦИТАТЫ ]">[ 07 // НАХОДКИ И ЦИТАТЫ ]</div>
+            <h2 class="ch-title">Детали, которые легко пропустить</h2>
+          </div>
+          <p class="ch-desc">Придуманные слова, математика мультивселенной, оценки летних месяцев и пара точных фраз из постов.</p>
+        </div>
+
+        <div class="facts-layout reveal-item">
+          <div class="facts-grid" id="facts-grid"></div>
+
+          <div class="quote-prism glass-card" id="quote-prism">
+            <div class="panel-bar">
+              <span class="mono panel-title">ЦИТАТА ИЗ АРХИВА</span>
+              <div class="quote-nav">
+                <button type="button" class="mini-btn" id="quote-prev" aria-label="Предыдущая цитата">←</button>
+                <span class="mono" id="quote-counter">1 / 5</span>
+                <button type="button" class="mini-btn" id="quote-next" aria-label="Следующая цитата">→</button>
+              </div>
+            </div>
+            <blockquote class="quote-text" id="quote-text"></blockquote>
+            <div class="quote-meta mono">
+              <span id="quote-channel"></span>
+              <span id="quote-date"></span>
+              <span id="quote-context"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08 // FINALE 2030 -->
+    <section class="chapter" data-chapter="8" data-label="ДО 2030" id="chapter-8">
+      <canvas class="ascii-bg-canvas" id="ascii-finale" aria-hidden="true"></canvas>
+
+      <div class="chapter-inner finale-layout">
+        <div class="mono ch-index reveal-item" data-scramble="[ 08 // 08.12.2026 → 01.01.2030 ]">[ 08 // 08.12.2026 → 01.01.2030 ]</div>
+
+        <div class="finale-center">
+          <div class="cover-hero-stack reveal-item">
+            <div class="finale-year" aria-label="2030">2030</div>
+            <canvas class="pixel-logo-canvas" id="pixel-logo-2030" aria-hidden="true"></canvas>
+            <div class="cover-glass-strip" aria-hidden="true"></div>
+          </div>
+          <p class="finale-quote reveal-item">
+            «Sometimes good things fall apart so better things can fall together.»
+          </p>
+          <div class="finale-welcome mono reveal-item">
+            <span>08.12.2026 · 02:21</span>
+            <span>—</span>
+            <strong>welcome back</strong>
+          </div>
+        </div>
+
+        <div class="finale-countdown-card glass-card reveal-item">
+          <div class="mono muted">ДО АЛЬБОМА «viwace — 2030» ОСТАЛОСЬ</div>
+          <div class="countdown-digits mono" id="countdown-2030">-- дн -- ч -- м -- с</div>
+          <div class="finale-actions">
+            <button type="button" class="cta-btn" id="back-to-top">
+              <span class="mono" aria-hidden="true">↑</span>
+              <span>Вернуться в начало</span>
+            </button>
+            <button type="button" class="pill-btn" id="switch-scroll-btn">
+              <span class="mono">Открыть всё списком</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="data.js"></script>
+  <script src="effects.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
