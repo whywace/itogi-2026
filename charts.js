@@ -132,13 +132,17 @@
       add(cell, 'span', 'm-label', label);
       return cell;
     });
-    function report(source, text) {
+    function report(source, i) {
       host.classList.toggle('is-current', source === hours);
       weekdayHost.classList.toggle('is-current', source === days);
-      if (readoutEl) readoutEl.textContent = text;
+      if (!readoutEl) return;
+      // Keep the columns aligned while moving between hours and weekdays.
+      const field = (value, width) => String(value).padStart(width, '\u2007');
+      const label = source === hours ? pad(i) + ':00' : days.labels[i].padEnd(5, '\u2007');
+      readoutEl.textContent = `${label} · ${field(source.combined[i],3)} · sivelure ${field(source.viwace[i],2)} · n.s. ${field(source.vitxt[i],3)}`;
     }
-    picker(cells, peak(days.combined), (_, text) => report(days, text));
-    picker(wedges, best, (_, text) => report(hours, text));
+    picker(cells, peak(days.combined), i => report(days, i));
+    picker(wedges, best, i => report(hours, i));
   }
 
   function renderYearMatrix(host, statsEl, data, readoutEl) {
