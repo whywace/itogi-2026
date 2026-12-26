@@ -3,44 +3,50 @@ window.ITOGI_DATA = {
   "meta": {
     "year": 2026,
     "rangeStart": "2026-01-01",
-    "rangeEnd": "2026-12-08",
+    "rangeEnd": "2026-12-27",
     "generatedFrom": [
-      "viwace.json",
-      "vi.txt.json"
-    ]
+      "sivelure",
+      "n.s."
+    ],
+    "timeZone": "UTC+05:00",
+    "rangeEnds": {
+      "viwace": "2026-12-26",
+      "vitxt": "2026-12-27"
+    },
+    "richMessageCount": 16
   },
   "summary": {
-    "totalPosts": 615,
-    "viwacePosts": 218,
+    "totalPosts": 624,
+    "viwacePosts": 221,
     "viwace2025Posts": 357,
-    "vitxtPosts": 397,
-    "totalWords": 10400,
+    "vitxtPosts": 403,
+    "totalWords": 10412,
     "viwaceWords": 6084,
-    "vitxtWords": 4316,
-    "totalChars": 66777,
-    "totalReactions": 1324,
-    "viwaceReactions": 880,
-    "vitxtReactions": 444,
-    "activeDaysCombined": 171,
-    "activeDaysViwace": 118,
-    "activeDaysVitxt": 94,
+    "vitxtWords": 4328,
+    "totalChars": 66865,
+    "totalReactions": 1346,
+    "viwaceReactions": 892,
+    "vitxtReactions": 454,
+    "activeDaysViwace": 121,
+    "activeDaysVitxt": 98,
+    "activeDaysCombined": 176,
     "maxStreak": 19,
     "maxStreakStart": "2026-08-13",
     "maxStreakEnd": "2026-08-31",
     "maxGapSilentDays": 9,
     "maxGapStart": "2026-10-12",
     "maxGapEnd": "2026-10-22",
-    "nightCount": 374,
-    "nightPct": 60.8,
-    "viwaceNightPct": 51.8,
-    "vitxtNightPct": 65.7,
+    "peakDayDate": "2026-01-10",
+    "peakDayCount": 50,
+    "nightCount": 380,
+    "nightPct": 60.9,
+    "viwaceNightPct": 52.0,
+    "vitxtNightPct": 65.8,
     "peakHour": 2,
-    "peakHourCount": 115,
-    "peakHourVitxtCount": 97,
+    "peakHourCount": 118,
+    "peakHourVitxtCount": 99,
     "quietHour": 11,
     "quietHourCount": 3,
-    "peakDayDate": "2026-01-10",
-    "peakDayCount": 49,
     "peakMonthIndex": 7,
     "peakMonthCount": 156
   },
@@ -85,7 +91,7 @@ window.ITOGI_DATA = {
       7,
       13,
       8,
-      2
+      5
     ],
     "vitxt": [
       50,
@@ -99,7 +105,7 @@ window.ITOGI_DATA = {
       21,
       12,
       7,
-      1
+      7
     ],
     "combined": [
       76,
@@ -113,14 +119,14 @@ window.ITOGI_DATA = {
       28,
       25,
       15,
-      3
+      12
     ]
   },
   "hourly": {
     "viwace": [
       28,
       12,
-      18,
+      19,
       13,
       9,
       6,
@@ -137,16 +143,16 @@ window.ITOGI_DATA = {
       4,
       6,
       20,
-      4,
+      5,
       11,
       15,
-      14,
+      15,
       13
     ],
     "vitxt": [
-      23,
-      21,
-      97,
+      24,
+      22,
+      99,
       19,
       33,
       9,
@@ -158,21 +164,21 @@ window.ITOGI_DATA = {
       0,
       4,
       3,
-      12,
+      13,
       17,
       12,
       14,
       5,
       19,
       12,
-      20,
+      21,
       26,
       33
     ],
     "combined": [
-      51,
-      33,
-      115,
+      52,
+      34,
+      118,
       32,
       42,
       15,
@@ -184,15 +190,15 @@ window.ITOGI_DATA = {
       3,
       9,
       6,
-      24,
+      25,
       23,
       16,
       20,
       25,
+      24,
       23,
-      23,
-      35,
-      40,
+      36,
+      41,
       46
     ]
   },
@@ -209,29 +215,29 @@ window.ITOGI_DATA = {
     "viwace": [
       40,
       21,
-      25,
+      26,
       27,
-      32,
-      28,
+      33,
+      29,
       45
     ],
     "vitxt": [
       17,
       24,
-      74,
-      47,
+      76,
+      48,
       46,
-      107,
-      82
+      108,
+      84
     ],
     "combined": [
       57,
       45,
-      99,
-      74,
-      78,
-      135,
-      127
+      102,
+      75,
+      79,
+      137,
+      129
     ]
   },
   "daily": [
@@ -2286,55 +2292,193 @@ window.ITOGI_DATA = {
       "v": 2,
       "t": 1,
       "total": 3
+    },
+    {
+      "d": "2026-12-09",
+      "v": 1,
+      "t": 2,
+      "total": 3
+    },
+    {
+      "d": "2026-12-10",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-11",
+      "v": 1,
+      "t": 0,
+      "total": 1
+    },
+    {
+      "d": "2026-12-12",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-13",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-14",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-15",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-16",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-17",
+      "v": 0,
+      "t": 1,
+      "total": 1
+    },
+    {
+      "d": "2026-12-18",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-19",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-20",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-21",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-22",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-23",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-24",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-25",
+      "v": 0,
+      "t": 0,
+      "total": 0
+    },
+    {
+      "d": "2026-12-26",
+      "v": 1,
+      "t": 1,
+      "total": 2
+    },
+    {
+      "d": "2026-12-27",
+      "v": null,
+      "t": 2,
+      "total": 2
+    },
+    {
+      "d": "2026-12-28",
+      "v": null,
+      "t": null,
+      "total": null
+    },
+    {
+      "d": "2026-12-29",
+      "v": null,
+      "t": null,
+      "total": null
+    },
+    {
+      "d": "2026-12-30",
+      "v": null,
+      "t": null,
+      "total": null
+    },
+    {
+      "d": "2026-12-31",
+      "v": null,
+      "t": null,
+      "total": null
     }
   ],
   "media": {
-    "combined": {
-      "text": 315,
-      "photo": 235,
-      "audio": 29,
-      "voice": 7,
-      "video": 5,
-      "gif": 17,
-      "sticker": 4,
-      "circle": 3
-    },
     "viwace": {
-      "text": 53,
+      "text": 54,
       "photo": 133,
       "audio": 20,
       "voice": 1,
       "video": 4,
-      "gif": 5,
+      "gif": 6,
       "sticker": 1,
-      "circle": 1
+      "circle": 2
     },
     "vitxt": {
       "photo": 102,
-      "text": 262,
-      "gif": 12,
+      "text": 265,
+      "gif": 13,
       "audio": 9,
       "sticker": 3,
       "voice": 6,
       "circle": 2,
-      "video": 1
+      "video": 3
+    },
+    "combined": {
+      "text": 319,
+      "photo": 235,
+      "audio": 29,
+      "voice": 7,
+      "video": 7,
+      "gif": 19,
+      "sticker": 4,
+      "circle": 4
     }
   },
   "reactions": {
-    "viwaceCustom": 849,
+    "viwaceCustom": 861,
     "viwacePaid": 31,
     "vitxtTop": [
       {
         "emoji": "❤",
-        "count": 224
+        "count": 230
       },
       {
         "emoji": "🐳",
-        "count": 112
+        "count": 113
       },
       {
         "emoji": "❤‍🔥",
-        "count": 43
+        "count": 46
       },
       {
         "emoji": "🔥",
@@ -2348,71 +2492,122 @@ window.ITOGI_DATA = {
         "emoji": "😨",
         "count": 10
       }
+    ],
+    "vitxtOther": [
+      {
+        "emoji": "😁",
+        "count": 3
+      },
+      {
+        "emoji": "👀",
+        "count": 3
+      },
+      {
+        "emoji": "😇",
+        "count": 3
+      },
+      {
+        "emoji": "💘",
+        "count": 2
+      },
+      {
+        "emoji": "🙏",
+        "count": 2
+      },
+      {
+        "emoji": "🤯",
+        "count": 2
+      },
+      {
+        "emoji": "🤩",
+        "count": 1
+      },
+      {
+        "emoji": "🥰",
+        "count": 1
+      },
+      {
+        "emoji": "👍",
+        "count": 1
+      },
+      {
+        "emoji": "🤔",
+        "count": 1
+      }
     ]
   },
   "topPosts": [
     {
-      "channel": "viwace",
+      "channel": "sivelure",
       "date": "2026-02-27",
       "title": "cloud",
       "kind": "Арт / фото",
-      "reactions": 22
+      "reactions": 22,
+      "key": "viwace"
     },
     {
-      "channel": "viwace",
+      "channel": "sivelure",
       "date": "2026-03-06",
       "title": "gridness — эскиз",
       "kind": "Эскиз / #дизайн",
-      "reactions": 15
+      "reactions": 15,
+      "key": "viwace"
     },
     {
-      "channel": "viwace",
+      "channel": "sivelure",
       "date": "2026-04-26",
       "title": "DANCE — органика разъедает шрифт",
       "kind": "Эксперимент / фото",
-      "reactions": 15
+      "reactions": 15,
+      "key": "viwace"
     },
     {
-      "channel": "viwace",
+      "channel": "sivelure",
       "date": "2026-11-01",
       "title": "Поздравление художницы обложек",
       "kind": "Комьюнити-пост",
-      "reactions": 15
+      "reactions": 15,
+      "key": "viwace"
     },
     {
-      "channel": "viwace",
+      "channel": "sivelure",
       "date": "2026-11-20",
       "title": "viwace — Under The Mask",
       "kind": "Релиз альбома",
-      "reactions": 15
+      "reactions": 15,
+      "key": "viwace"
     },
     {
-      "channel": "viwace",
+      "channel": "sivelure",
       "date": "2026-02-25",
       "title": "«Я никогда не был дизайнером»",
       "kind": "Эссе / текст",
-      "reactions": 14
+      "reactions": 14,
+      "key": "viwace"
     },
     {
-      "channel": "viwace",
+      "channel": "sivelure",
       "date": "2026-03-27",
       "title": "крики вокруг мыслей",
       "kind": "Сюжет / фото",
-      "reactions": 13
+      "reactions": 13,
+      "key": "viwace"
     },
     {
-      "channel": "viwace",
+      "channel": "sivelure",
       "date": "2026-06-03",
       "title": "[ ЦЕНТР* ]",
       "kind": "Постер / #дизайн",
-      "reactions": 13
+      "reactions": 13,
+      "key": "viwace"
     },
     {
-      "channel": "vi.txt",
+      "channel": "n.s.",
       "date": "2026-08-26",
       "title": "«ПРО МЕНЯ В ИНЕТЕ ЕСТЬ АХУЕТЬ»",
       "kind": "Рекорд vi.txt",
-      "reactions": 8
+      "reactions": 8,
+      "key": "vitxt"
     }
   ],
   "identity": {
@@ -2478,7 +2673,14 @@ window.ITOGI_DATA = {
         "name": "viwace",
         "date": "2026-10-12",
         "era": "2026",
-        "note": "Финальная точка: 12 октября с канала сняли маску персонажа и оставили просто короткое имя."
+        "note": "12 октября с канала сняли маску персонажа и оставили короткое имя."
+      },
+      {
+        "idx": "10",
+        "name": "sivelure",
+        "date": "2026-12-26",
+        "era": "2026",
+        "note": "В декабре основной канал сменил имя на sivelure."
       }
     ],
     "vitxt": [
@@ -2498,7 +2700,13 @@ window.ITOGI_DATA = {
         "idx": "C",
         "name": "vi.txt",
         "date": "2026",
-        "note": "В итоге стал главным дневником года: 397 постов, и 65.7% из них написаны после десяти вечера."
+        "note": "Под этим именем дневник попал в первую версию итогов года."
+      },
+      {
+        "idx": "D",
+        "name": "n.s.",
+        "date": "2026",
+        "note": "Так дневник называется к концу года. Дата смены имени неизвестна."
       }
     ]
   },
@@ -2600,6 +2808,13 @@ window.ITOGI_DATA = {
       "ch": "viwace",
       "title": "Under The Mask и точка под годом",
       "desc": "Последний альбом года (13 треков, ft. Nikk Violeete) и пост про сломанную маску: дальше канал остаётся просто живым дневником автора."
+    },
+    {
+      "q": "Q4",
+      "date": "26.12",
+      "ch": "viwace",
+      "title": "viwace → sivelure",
+      "desc": "Основной канал встречает конец года под именем sivelure."
     }
   ],
   "releases": [
@@ -2737,7 +2952,7 @@ window.ITOGI_DATA = {
   "lexicon": [
     {
       "word": "альбом",
-      "count": 46
+      "count": 47
     },
     {
       "word": "творчество",
@@ -2783,5 +2998,25 @@ window.ITOGI_DATA = {
       "word": "#дизайн",
       "count": 39
     }
-  ]
+  ],
+  "quarterly": {
+    "viwace": [
+      110,
+      44,
+      41,
+      26
+    ],
+    "vitxt": [
+      91,
+      67,
+      219,
+      26
+    ],
+    "combined": [
+      201,
+      111,
+      260,
+      52
+    ]
+  }
 };

@@ -1,367 +1,269 @@
 (function () {
-  function renderMonthlyChart(host, data, mode, readoutEl) {
-    const { labels, fullLabels, viwace, vitxt, combined } = data.monthly;
-    const maxComb = Math.max(...combined, 1);
-    const maxSingle = Math.max(...viwace, ...vitxt, 1);
+  const pad = n => String(n).padStart(2, '0');
+  const date = iso => iso.slice(5).split('-').reverse().join('.');
+  const peak = values => values.indexOf(Math.max(...values));
+  const percent = value => value.toLocaleString('ru', { maximumFractionDigits: 1 }) + '%';
 
-    if (mode === 'ascii') {
-      const pre = document.createElement('pre');
-      pre.className = 'ascii-chart-pre';
-      const lines = [];
-      lines.push('МЕСЯЦ  | viwace (#) + vi.txt (+)                              | ВСЕГО');
-      lines.push('-------+------------------------------------------------------+------');
-      labels.forEach((lbl, i) => {
-        const vBar = '#'.repeat(Math.round((viwace[i] / maxComb) * 44));
-        const tBar = '+'.repeat(Math.round((vitxt[i] / maxComb) * 44));
-        const bar = (vBar + tBar).padEnd(48, '.');
-        lines.push(
-          `${lbl}    | ${bar} | ${String(combined[i]).padStart(3, ' ')} (${viwace[i]}+${vitxt[i]})`
-        );
-      });
-      pre.textContent = lines.join('\n');
-      host.innerHTML = '';
-      host.appendChild(pre);
-      return;
-    }
+  function add(parent, tag, cls, text) {
+    const el = document.createElement(tag);
+    el.className = cls;
+    if (text !== undefined) el.textContent = text;
+    if (tag === 'button') el.type = 'button';
+    parent.appendChild(el);
+    return el;
+  }
 
-    const wrap = document.createElement('div');
-    wrap.className = 'monthly-bars';
+  function detail(title, series, i) {
+    return `${title} · ${series.combined[i]} · sivelure\u00a0${series.viwace[i]} · n.s.\u00a0${series.vitxt[i]}`;
+  }
 
-    labels.forEach((lbl, i) => {
-      const col = document.createElement('div');
-      col.className = 'm-col';
-      col.tabIndex = 0;
-
-      const num = document.createElement('span');
-      num.className = 'm-col-num';
-      num.textContent = combined[i];
-
-      const stackWrap = document.createElement('div');
-      stackWrap.className = 'm-stack-wrap';
-
-      if (mode === 'compare') {
-        const bV = document.createElement('div');
-        bV.className = 'm-pair-bar is-v';
-        bV.style.height = `${Math.max(2, (viwace[i] / maxSingle) * 100)}%`;
-        bV.style.setProperty('--bar-delay', `${i * 28}ms`);
-
-        const bT = document.createElement('div');
-        bT.className = 'm-pair-bar is-t';
-        bT.style.height = `${Math.max(2, (vitxt[i] / maxSingle) * 100)}%`;
-        bT.style.setProperty('--bar-delay', `${i * 28 + 30}ms`);
-
-        stackWrap.appendChild(bV);
-        stackWrap.appendChild(bT);
-      } else {
-        const stackCol = document.createElement('div');
-        stackCol.className = 'm-stack-col';
-        stackCol.style.height = `${Math.max(3, (combined[i] / maxComb) * 100)}%`;
-        stackCol.style.setProperty('--bar-delay', `${i * 28}ms`);
-
-        const segV = document.createElement('div');
-        segV.className = 'm-seg-v';
-        const pctV = combined[i] > 0 ? (viwace[i] / combined[i]) * 100 : 0;
-        segV.style.height = `${pctV}%`;
-
-        const segT = document.createElement('div');
-        segT.className = 'm-seg-t';
-        const pctT = combined[i] > 0 ? (vitxt[i] / combined[i]) * 100 : 0;
-        segT.style.height = `${pctT}%`;
-
-        stackCol.appendChild(segV);
-        stackCol.appendChild(segT);
-        stackWrap.appendChild(stackCol);
+  // Each chart takes one Tab stop. Arrow keys move within it, including by week.
+  function picker(items, initial, announce, stride = 1) {
+    let current;
+    function select(i) {
+      if (current !== undefined) {
+        items[current].tabIndex = -1;
+        items[current].setAttribute('aria-pressed', 'false');
       }
-
-      const labelEl = document.createElement('span');
-      labelEl.className = 'm-col-lbl';
-      labelEl.textContent = lbl;
-
-      const announce = () => {
-        if (readoutEl) {
-          readoutEl.textContent = `${fullLabels[i]}: ${combined[i]} всего (viwace ${viwace[i]} · vi.txt ${vitxt[i]})`;
-        }
+      current = Math.max(0, Math.min(items.length - 1, i));
+      const item = items[current];
+      item.tabIndex = 0;
+      item.setAttribute('aria-pressed', 'true');
+      announce(current, item.getAttribute('aria-label'));
+    }
+    items.forEach((item, i) => {
+      item.tabIndex = -1;
+      item.setAttribute('aria-pressed', 'false');
+      item.onpointerenter = e => {
+        if (e.pointerType === 'mouse' && !items.includes(document.activeElement)) select(i);
       };
-      col.addEventListener('pointerenter', announce);
-      col.addEventListener('focus', announce);
-
-      col.appendChild(num);
-      col.appendChild(stackWrap);
-      col.appendChild(labelEl);
-      wrap.appendChild(col);
+      item.onfocus = item.onclick = () => select(i);
+      item.onkeydown = e => {
+        const next = {
+          ArrowLeft: i - 1, ArrowRight: i + 1, ArrowUp: i - stride, ArrowDown: i + stride,
+          Home: 0, End: items.length - 1, Enter: i, ' ': i,
+        }[e.key];
+        if (!Number.isInteger(next)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        items[Math.max(0, Math.min(items.length - 1, next))].focus();
+        if (next === i) select(i);
+      };
     });
+    select(initial);
+    return offset => select(current + offset);
+  }
 
-    host.innerHTML = '';
-    host.appendChild(wrap);
-    requestAnimationFrame(() => wrap.classList.add('is-ready'));
+  function renderMonthlyChart(host, data, mode, readoutEl) {
+    const m = data.monthly;
+    const compare = mode === 'compare';
+    const ascii = mode === 'ascii';
+    const max = Math.max(1, ...(compare ? [...m.viwace, ...m.vitxt] : m.combined));
+    const best = peak(m.combined);
+    host.replaceChildren();
+    const grid = add(host, 'div', 'monthly-bars mode-' + mode);
+    const bars = m.labels.map((label, i) => {
+      const col = add(grid, 'button', 'm-col' + (best === i ? ' is-peak' : ''));
+      col.setAttribute('aria-label', detail(m.fullLabels[i], m, i));
+      col.style.setProperty('--delay', (i % 4) * 30 + 'ms');
+      if (ascii) {
+        add(col, 'span', 'm-label', label);
+        const track = add(col, 'span', 'm-print');
+        track.setAttribute('aria-hidden', 'true');
+        const count = Math.round(26 * m.combined[i] / max);
+        const a = Math.round(26 * m.viwace[i] / max);
+        add(track, 'b', '', '#'.repeat(a));
+        add(track, 'span', '', '+'.repeat(count - a));
+        add(track, 'i', '', '.'.repeat(26 - count));
+        add(col, 'strong', 'm-count', m.combined[i]);
+      } else {
+        add(col, 'strong', 'm-count', m.combined[i]);
+        const plot = add(col, 'span', 'm-plot');
+        const stack = add(plot, 'span', 'm-stack');
+        add(stack, 'span', 'm-v').style.height = 100 * m.viwace[i] / max + '%';
+        add(stack, 'span', 'm-t').style.height = 100 * m.vitxt[i] / max + '%';
+        add(col, 'span', 'm-label', label);
+      }
+      return col;
+    });
+    const key = add(host, 'div', 'm-key');
+    add(key, 'i', ascii ? '' : 'm-v', ascii ? '#' : '');
+    key.append('sivelure');
+    add(key, 'i', ascii ? '' : 'm-t', ascii ? '+' : '');
+    key.append('n.s.');
+    picker(bars, Number(host.dataset.month ?? best), (i, text) => {
+      host.dataset.month = i;
+      if (readoutEl) readoutEl.textContent = text;
+    });
   }
 
   function renderHourlyClock(host, weekdayHost, data, readoutEl) {
-    const combined = data.hourly.combined;
-    const viwace = data.hourly.viwace;
-    const vitxt = data.hourly.vitxt;
-    const maxVal = Math.max(...combined, 1);
-
-    const size = 290;
-    const cx = size / 2;
-    const cy = size / 2;
-    const innerR = 44;
-    const maxBarLen = 62;
-
-    const svgNS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNS, 'svg');
-    svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
-    svg.setAttribute('class', 'clock-svg');
-    svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Суточная диаграмма публикаций по часам');
-
-    [innerR, innerR + maxBarLen * 0.5, innerR + maxBarLen].forEach((r) => {
-      const c = document.createElementNS(svgNS, 'circle');
-      c.setAttribute('cx', cx);
-      c.setAttribute('cy', cy);
-      c.setAttribute('r', r);
-      c.setAttribute('fill', 'none');
-      c.setAttribute('stroke', 'rgba(11,11,13,0.11)');
-      c.setAttribute('stroke-width', '1');
-      svg.appendChild(c);
+    const hours = data.hourly, days = data.weekdays;
+    const max = Math.max(1, ...hours.combined);
+    const best = peak(hours.combined);
+    // The full 15° sector is selectable, even for an hour with no posts.
+    const wedge = 'M-7.7 -58.5 L-20.9 -158.6 A160 160 0 0 1 20.9 -158.6 L7.7 -58.5 A59 59 0 0 0 -7.7 -58.5 Z';
+    host.innerHTML = `<svg class="clock-svg" viewBox="-162 -162 324 324" role="group" aria-label="Посты по часам">
+      <circle class="dial-ring" r="60"/><circle class="dial-ring" r="93"/><circle class="dial-ring" r="126"/>
+      <text class="dial-percent" y="2">${percent(data.summary.nightPct)}</text>
+      <text class="dial-sub" y="22">22–06 ч</text>
+      ${hours.combined.map((value, h) => {
+        const angle = h * 15, length = 65 * value / max;
+        const night = h >= 22 || h < 6;
+        return `<g role="button" class="dial-hour${night ? ' is-night' : ''}${h === best ? ' is-peak' : ''}" transform="rotate(${angle})">
+          <path class="dial-hit" d="${wedge}"/>
+          <path class="dial-tick" d="M-16.5 -132 A133 133 0 0 1 16.5 -132"/>
+          <rect class="clock-bar" x="-6" width="12" y="${-61-length}" height="${length}"/>
+          ${h % 2 === 0 ? `<text transform="translate(0 -149) rotate(${-angle})" y="4">${pad(h)}</text>` : ''}
+        </g>`;
+      }).join('')}
+    </svg>`;
+    const wedges = Array.from(host.querySelectorAll('.dial-hour'));
+    wedges.forEach((el, h) => el.setAttribute('aria-label', detail(pad(h) + ':00', hours, h)));
+    weekdayHost.replaceChildren();
+    const maxDay = Math.max(...days.combined, 1);
+    const cells = days.labels.map((label, i) => {
+      const value = days.combined[i];
+      const cell = add(weekdayHost, 'button', 'wd-cell' + (value === maxDay ? ' is-peak' : ''));
+      cell.setAttribute('aria-label', detail(label, days, i));
+      add(cell, 'strong', '', value);
+      const fill = add(add(cell, 'span', 'wd-track'), 'span', 'wd-fill');
+      fill.style.height = 100 * value / maxDay + '%';
+      add(cell, 'span', 'm-label', label);
+      return cell;
     });
-
-    // Night arc (22:00 to 05:59) in monochrome dashed line
-    const nightStartAngle = ((22 / 24) * 360 - 90) * (Math.PI / 180);
-    const nightEndAngle = (((24 + 6) / 24) * 360 - 90) * (Math.PI / 180);
-    const arcR = innerR + maxBarLen + 8;
-    const x1 = cx + Math.cos(nightStartAngle) * arcR;
-    const y1 = cy + Math.sin(nightStartAngle) * arcR;
-    const x2 = cx + Math.cos(nightEndAngle) * arcR;
-    const y2 = cy + Math.sin(nightEndAngle) * arcR;
-    const nightArc = document.createElementNS(svgNS, 'path');
-    nightArc.setAttribute('d', `M ${x1} ${y1} A ${arcR} ${arcR} 0 0 1 ${x2} ${y2}`);
-    nightArc.setAttribute('fill', 'none');
-    nightArc.setAttribute('stroke', '#0b0b0d');
-    nightArc.setAttribute('stroke-width', '1.75');
-    nightArc.setAttribute('stroke-dasharray', '3 3');
-    svg.appendChild(nightArc);
-
-    for (let h = 0; h < 24; h++) {
-      const angle = ((h / 24) * 360 - 90) * (Math.PI / 180);
-      const val = combined[h];
-      const len = Math.max(4, (val / maxVal) * maxBarLen);
-      const bx1 = cx + Math.cos(angle) * innerR;
-      const by1 = cy + Math.sin(angle) * innerR;
-      const bx2 = cx + Math.cos(angle) * (innerR + len);
-      const by2 = cy + Math.sin(angle) * (innerR + len);
-
-      const line = document.createElementNS(svgNS, 'line');
-      line.setAttribute('x1', bx1.toFixed(1));
-      line.setAttribute('y1', by1.toFixed(1));
-      line.setAttribute('x2', bx2.toFixed(1));
-      line.setAttribute('y2', by2.toFixed(1));
-      line.setAttribute('stroke', h === 2 ? '#0b0b0d' : val >= 30 ? '#3a3a42' : 'rgba(11,11,13,0.34)');
-      line.setAttribute('stroke-width', h === 2 ? '7' : '5');
-      line.setAttribute('stroke-linecap', 'round');
-      line.setAttribute('class', 'clock-bar');
-
-      const updateHour = () => {
-        const hh = String(h).padStart(2, '0');
-        if (readoutEl) {
-          readoutEl.textContent = `${hh}:00 — ${val} постов (viwace ${viwace[h]} · vi.txt ${vitxt[h]})`;
-        }
-      };
-      line.addEventListener('pointerenter', updateHour);
-      svg.appendChild(line);
-
-      if (h % 6 === 0 || h === 2) {
-        const lx = cx + Math.cos(angle) * (innerR + maxBarLen + 20);
-        const ly = cy + Math.sin(angle) * (innerR + maxBarLen + 20);
-        const txt = document.createElementNS(svgNS, 'text');
-        txt.setAttribute('x', lx.toFixed(1));
-        txt.setAttribute('y', (ly + 3).toFixed(1));
-        txt.setAttribute('text-anchor', 'middle');
-        txt.setAttribute('font-family', '"JetBrains Mono", monospace');
-        txt.setAttribute('font-size', h === 2 ? '10.5' : '9');
-        txt.setAttribute('font-weight', h === 2 ? '700' : '400');
-        txt.setAttribute('fill', h === 2 ? '#0b0b0d' : '#62626a');
-        txt.textContent = String(h).padStart(2, '0');
-        svg.appendChild(txt);
-      }
+    function report(source, text) {
+      host.classList.toggle('is-current', source === hours);
+      weekdayHost.classList.toggle('is-current', source === days);
+      if (readoutEl) readoutEl.textContent = text;
     }
-
-    const centerVal = document.createElementNS(svgNS, 'text');
-    centerVal.setAttribute('x', cx);
-    centerVal.setAttribute('y', cy - 2);
-    centerVal.setAttribute('text-anchor', 'middle');
-    centerVal.setAttribute('font-family', '"Pixelify Sans", monospace');
-    centerVal.setAttribute('font-size', '22');
-    centerVal.setAttribute('font-weight', '700');
-    centerVal.setAttribute('fill', '#0b0b0d');
-    centerVal.textContent = `${data.summary.nightPct}%`;
-    svg.appendChild(centerVal);
-
-    const centerSub = document.createElementNS(svgNS, 'text');
-    centerSub.setAttribute('x', cx);
-    centerSub.setAttribute('y', cy + 14);
-    centerSub.setAttribute('text-anchor', 'middle');
-    centerSub.setAttribute('font-family', '"JetBrains Mono", monospace');
-    centerSub.setAttribute('font-size', '8.5');
-    centerSub.setAttribute('fill', '#62626a');
-    centerSub.textContent = 'НОЧЬ 22–06';
-    svg.appendChild(centerSub);
-
-    host.innerHTML = '';
-    host.appendChild(svg);
-
-    // Weekdays
-    const wdMax = Math.max(...data.weekdays.combined, 1);
-    weekdayHost.innerHTML = '';
-    data.weekdays.labels.forEach((lbl, i) => {
-      const val = data.weekdays.combined[i];
-      const cell = document.createElement('div');
-      cell.className = 'wd-cell';
-      const isWeekend = i >= 5;
-      cell.innerHTML = `
-        <span class="mono" style="font-size:10px;color:${isWeekend ? 'var(--ink)' : 'var(--ink-muted)'};font-weight:${isWeekend ? '600' : '400'}">${val}</span>
-        <div class="wd-track">
-          <div class="wd-fill ${isWeekend ? 'is-weekend' : ''}" style="height:${Math.max(12, (val / wdMax) * 100)}%;--bar-delay:${i * 40}ms"></div>
-        </div>
-        <span class="mono" style="font-size:10px;color:var(--ink-muted)">${lbl}</span>
-      `;
-      weekdayHost.appendChild(cell);
-    });
+    picker(cells, peak(days.combined), (_, text) => report(days, text));
+    picker(wedges, best, (_, text) => report(hours, text));
   }
 
   function renderYearMatrix(host, statsEl, data, readoutEl) {
-    const grid = document.createElement('div');
-    grid.className = 'matrix-grid';
-
-    const firstDay = new Date(2026, 0, 1);
-    const jsDay = firstDay.getDay();
-    const monOffset = (jsDay + 6) % 7;
-    for (let p = 0; p < monOffset; p++) {
-      const empty = document.createElement('span');
-      empty.style.width = '11px';
-      empty.style.height = '11px';
-      grid.appendChild(empty);
-    }
-
-    data.daily.forEach((item) => {
-      const cell = document.createElement('span');
-      let lvl = 0;
-      if (item.total === 1) lvl = 1;
-      else if (item.total >= 2 && item.total <= 3) lvl = 2;
-      else if (item.total >= 4 && item.total <= 7) lvl = 3;
-      else if (item.total >= 8) lvl = 4;
-
-      cell.className = `mx-cell lvl-${lvl}`;
-      cell.title = `${item.d}: ${item.total} (viwace ${item.v}, vi.txt ${item.t})`;
-      cell.addEventListener('pointerenter', () => {
-        if (readoutEl) {
-          readoutEl.textContent = `${item.d}: ${item.total} постов (viwace ${item.v} · vi.txt ${item.t})`;
-        }
-      });
-      grid.appendChild(cell);
-    });
-
-    host.innerHTML = '';
-    host.appendChild(grid);
-
     const s = data.summary;
-    statsEl.innerHTML = `
-      <span>Стрик: <strong style="color:var(--ink)">${s.maxStreak} дн.</strong> (${s.maxStreakStart.slice(5)}..${s.maxStreakEnd.slice(5)})</span>
-      <span>Тишина: <strong style="color:var(--ink)">${s.maxGapSilentDays} дн.</strong></span>
-      <span>Рекорд дня: <strong style="color:var(--ink)">49</strong> (10.01)</span>
-    `;
+    host.replaceChildren();
+    const grid = add(host, 'div', 'matrix-grid');
+    const months = data.monthly.labels.map((label, i) => {
+      const group = add(grid, 'div', 'mx-month');
+      group.style.setProperty('--delay', (i % 4) * 30 + 'ms');
+      add(group, 'span', 'mx-label', label);
+      return add(group, 'div', 'mx-days');
+    });
+    const cells = data.daily.map(({ d, total, v, t }) => {
+      const level = total === null ? 'na' : total >= 8 ? 4 : total >= 4 ? 3 : total >= 2 ? 2 : total;
+      const group = months[Number(d.slice(5, 7)) - 1];
+      const partial = total !== null && (v === null || t === null);
+      const cell = add(group, 'button', 'mx-cell lvl-' + level + (partial ? ' mx-partial' : ''));
+      if (d.endsWith('-01')) cell.style.gridColumnStart = (new Date(d).getUTCDay() + 6) % 7 + 1;
+      const values = total === null ? 'нет данных' : `${total} · sivelure\u00a0${v ?? '—'} · n.s.\u00a0${t ?? '—'}`;
+      cell.setAttribute('aria-label', date(d) + ' · ' + values + (partial ? ' · неполный день' : ''));
+      return cell;
+    });
+    const foot = add(host, 'div', 'mx-foot');
+    const legend = add(foot, 'div', 'mx-legend');
+    ['0', '1', '2–3', '4–7', '8+', 'нет данных'].forEach((label, i) => {
+      const item = add(legend, 'span', '');
+      add(item, 'i', 'lvl-' + (i === 5 ? 'na' : i));
+      item.append(label);
+    });
+    const nav = add(foot, 'div', 'mx-nav');
+    const prev = add(nav, 'button', '', '←');
+    const selected = add(nav, 'span', '');
+    const next = add(nav, 'button', '', '→');
+    readoutEl?.setAttribute('aria-live', 'polite');
+    readoutEl?.setAttribute('aria-atomic', 'true');
+    prev.setAttribute('aria-label', 'Предыдущий день');
+    next.setAttribute('aria-label', 'Следующий день');
+    const step = picker(cells, peak(data.daily.map(d => d.total)), (i, text) => {
+      if (readoutEl) readoutEl.textContent = text;
+      selected.textContent = date(data.daily[i].d);
+      prev.disabled = i === 0;
+      next.disabled = i === cells.length - 1;
+    }, 7);
+    prev.onclick = () => step(-1);
+    next.onclick = () => step(1);
+    statsEl.replaceChildren();
+    for (const [name, value, info] of [
+      ['Рекорд дня', s.peakDayCount, date(s.peakDayDate)],
+      ['Дней подряд', s.maxStreak, date(s.maxStreakStart) + ' – ' + date(s.maxStreakEnd)],
+      ['Тишина', s.maxGapSilentDays, 'дней без постов'],
+    ]) {
+      const stat = add(statsEl, 'div', 'mx-stat');
+      add(stat, 'span', '', name);
+      add(stat, 'strong', '', value);
+      add(stat, 'span', '', info);
+    }
   }
 
   function renderAnatomy(mediaEl, reactEl, topEl, lexEl, data) {
-    const mc = data.media.combined;
-    const total = data.summary.totalPosts;
-    const rows = [
-      { key: 'text', label: 'Текстовые посты', count: mc.text || 0, color: '#0b0b0d' },
-      { key: 'photo', label: 'Фото / графика', count: mc.photo || 0, color: '#52525b' },
-      { key: 'audio', label: 'Аудио / треки', count: mc.audio || 0, color: '#8a8a93' },
-      { key: 'gif', label: 'GIF / анимации', count: mc.gif || 0, color: '#bcbcc4' },
-      {
-        key: 'other',
-        label: 'Видео, кружки, голос, стикеры',
-        count: (mc.video || 0) + (mc.voice || 0) + (mc.circle || 0) + (mc.sticker || 0),
-        color: '#e4e4e7',
-      },
-    ];
-
-    const segBar = document.createElement('div');
-    segBar.className = 'seg-bar';
-    rows.forEach((r) => {
-      const seg = document.createElement('div');
-      seg.style.width = `${(r.count / total) * 100}%`;
-      seg.style.background = r.color;
-      seg.title = `${r.label}: ${r.count}`;
-      segBar.appendChild(seg);
+    const labels = { text: 'Текст', photo: 'Фото', audio: 'Аудио', gif: 'GIF', video: 'Видео',
+      voice: 'Голосовые', circle: 'Кружки', sticker: 'Стикеры' };
+    mediaEl.replaceChildren();
+    const strip = add(mediaEl, 'div', 'media-strip');
+    const formats = Object.entries(data.media.combined).sort((a, b) => b[1] - a[1]);
+    formats.forEach(([key, value], i) => {
+      const color = 'hsl(0 0% ' + (5 + i * 11) + '%)';
+      const segment = add(strip, 'span', '');
+      segment.style.flex = value;
+      segment.style.background = color;
+      const row = add(mediaEl, 'div', 'format-row');
+      add(row, 'i', '').style.background = color;
+      add(row, 'span', '', labels[key] || key);
+      add(row, 'strong', '', value);
+      add(row, 'span', 'format-percent', percent(100 * value / data.summary.totalPosts));
     });
-
-    mediaEl.innerHTML = '';
-    mediaEl.appendChild(segBar);
-
-    rows.forEach((r) => {
-      const pct = ((r.count / total) * 100).toFixed(1);
-      const row = document.createElement('div');
-      row.className = 'media-row';
-      row.innerHTML = `
-        <span style="display:inline-flex;align-items:center;gap:7px;">
-          <span style="width:8px;height:8px;border-radius:2px;background:${r.color};border:1px solid rgba(11,11,13,0.18);display:inline-block;"></span>
-          <span>${r.label}</span>
-        </span>
-        <span class="mono"><strong>${r.count}</strong> <span class="muted">(${pct}%)</span></span>
-      `;
-      mediaEl.appendChild(row);
-    });
-
     const rx = data.reactions;
-    reactEl.innerHTML = `
-      <div class="react-pills">
-        <span class="react-pill mono">viwace: <strong>${rx.viwaceCustom}</strong> кастом</span>
-        <span class="react-pill mono">звёзды TG: <strong>${rx.viwacePaid}</strong></span>
-        ${rx.vitxtTop
-          .map((e) => `<span class="react-pill mono">${e.emoji} <strong>${e.count}</strong></span>`)
-          .join('')}
-      </div>
-    `;
-
-    topEl.innerHTML = '';
-    data.topPosts.slice(0, 7).forEach((p, idx) => {
-      const row = document.createElement('div');
-      row.className = 'top-post-row';
-      row.innerHTML = `
-        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-          <span class="mono muted">${String(idx + 1).padStart(2, '0')}</span>
-          <strong style="margin-left:6px;">${p.title}</strong>
-          <span class="mono muted" style="font-size:10.5px;margin-left:4px;">[${p.channel}]</span>
-        </span>
-        <span class="mono" style="color:var(--ink);font-weight:600;white-space:nowrap;">★ ${p.reactions}</span>
-      `;
-      topEl.appendChild(row);
+    reactEl.replaceChildren();
+    const custom = add(reactEl, 'div', 'reaction-line');
+    add(custom, 'b', '', 'sivelure');
+    add(custom, 'span', '', 'Свои эмодзи · ' + rx.viwaceCustom);
+    add(custom, 'span', '', '★ ' + rx.viwacePaid);
+    const popular = add(reactEl, 'div', 'reaction-line');
+    add(popular, 'b', '', 'n.s.');
+    for (const { emoji, count } of rx.vitxtTop) {
+      const item = add(popular, 'span', '');
+      add(item, 'span', 'rx-emoji', emoji);
+      item.append(' ' + count);
+    }
+    const rest = add(reactEl, 'details', 'more-emoji');
+    add(rest, 'summary', '', 'Ещё ' + rx.vitxtOther.length + ' эмодзи');
+    const extras = add(rest, 'div', 'reaction-line');
+    for (const { emoji, count } of rx.vitxtOther) {
+      const item = add(extras, 'span', '');
+      add(item, 'span', 'rx-emoji', emoji);
+      item.append(' ' + count);
+    }
+    topEl.replaceChildren();
+    data.topPosts.slice(0, 8).forEach(({ date: day, channel, title, reactions }, i) => {
+      const row = add(topEl, 'div', 'rank-row');
+      add(row, 'span', 'rank-n', pad(i + 1));
+      const body = add(row, 'div', '');
+      add(body, 'strong', '', title);
+      add(body, 'span', '', date(day) + ' · ' + channel);
+      add(row, 'b', 'rank-count', reactions);
     });
-
-    const maxLex = Math.max(...data.lexicon.map((l) => l.count), 1);
-    lexEl.innerHTML = '';
-    data.lexicon.slice(0, 9).forEach((l) => {
-      const blocks = '#'.repeat(Math.max(2, Math.round((l.count / maxLex) * 12)));
-      const row = document.createElement('div');
-      row.className = 'lex-row';
-      row.innerHTML = `
-        <span class="mono">${l.word}</span>
-        <span style="display:inline-flex;align-items:center;gap:8px;">
-          <span class="lex-ascii-bar">${blocks}</span>
-          <span class="mono muted" style="min-width:22px;text-align:right;">${l.count}</span>
-        </span>
-      `;
-      lexEl.appendChild(row);
+    const diary = data.topPosts.find(post => post.key === 'vitxt');
+    if(diary) {
+      const highlight = add(topEl, 'div', 'diary-peak');
+      add(highlight,'span','','Рекорд n.s. · ' + date(diary.date));
+      add(highlight,'strong','',diary.reactions);
+    }
+    lexEl.replaceChildren();
+    const words = [...data.lexicon].sort((a, b) => b.count - a.count).slice(0, 12);
+    words.forEach(({ word, count }, i) => {
+      const row = add(lexEl, 'div', 'word-row');
+      add(row, 'span', '', word);
+      const plot = add(row, 'span', 'word-print');
+      plot.setAttribute('aria-hidden', 'true');
+      const length = Math.round(18 * count / words[0].count);
+      add(plot, 'b', '', '#'.repeat(length));
+      add(plot, 'i', '', '·'.repeat(18 - length));
+      add(row, 'strong', '', count);
+      row.style.setProperty('--delay', (i % 4) * 30 + 'ms');
     });
   }
 
-  window.ITOGI_CHARTS = {
-    renderMonthlyChart,
-    renderHourlyClock,
-    renderYearMatrix,
-    renderAnatomy,
-  };
+  window.ITOGI_CHARTS = { renderMonthlyChart, renderHourlyClock, renderYearMatrix, renderAnatomy };
 })();

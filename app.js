@@ -1,524 +1,254 @@
-(function () {
-  const DATA = window.ITOGI_DATA;
-  if (!DATA) return;
+(() => {
+  'use strict';
+  const data = window.ITOGI_DATA, s = data.summary;
+  const charts = window.ITOGI_CHARTS, fx = window.ITOGI_FX;
+  const $ = id => document.getElementById(id);
+  const fmt = v => v.toLocaleString('ru-RU');
+  const pad = n => String(n).padStart(2,'0');
+  const date = str => str.split('-').reverse().join('.');
+  const sections = [...document.querySelectorAll('.chapter')];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const text = (id, value) => $(id).textContent = value;
+  const names = data.identity.viwace;
+  const days = data.daily.filter(d => d.total != null).length;
 
-  const chapters = Array.from(document.querySelectorAll('.chapter'));
-  const totalChapters = chapters.length;
-  const sideRail = document.getElementById('side-rail');
-  const hudCounter = document.getElementById('hud-counter');
-  const hudBarFill = document.getElementById('hud-bar-fill');
-  const hudChapterName = document.getElementById('hud-chapter-name');
-  const glassCurtain = document.getElementById('glass-curtain');
-  const toggleModeBtn = document.getElementById('toggle-mode');
-  const toggleModeLbl = document.getElementById('toggle-mode-label');
-
-  let currentIdx = 0;
-  let logo2026 = null;
-  let logo2030 = null;
-  let userModePreference = window.innerWidth >= 960 ? 'deck' : 'scroll';
-  let isTransitioning = false;
-  let wheelLockUntil = 0;
-  let wheelDeltaAcc = 0;
-  let currentChartMode = 'stack';
-  let currentQuoteIdx = 0;
-
-  chapters.forEach((sec) => {
-    const items = sec.querySelectorAll('.reveal-item');
-    items.forEach((el, i) => {
-      el.style.setProperty('--delay', `${i * 55}ms`);
-    });
+  // Chapter links keep both the original IDs and the shared #stats URL.
+  const links = sections.map((sec,i) => {
+    const href = i===1 ? '#stats' : '#' + sec.id;
+    const label = pad(i)+' · '+sec.dataset.label;
+    $('contents').insertAdjacentHTML('beforeend',`<a href="${href}">${label}</a>`);
+    const a = document.createElement('a');
+    a.href = href;
+    a.className='rail-dot';
+    a.innerHTML=`<span>${label}</span>`;
+    a.setAttribute('aria-label',label);
+    $('side-rail').append(a);
+    return a;
   });
-
-  // Build Side Rail Dots
-  chapters.forEach((sec, idx) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `rail-dot ${idx === 0 ? 'is-active' : ''}`;
-    btn.setAttribute('aria-label', `Глава ${idx}: ${sec.dataset.label}`);
-    btn.innerHTML = `
-      <span class="rail-dot-label">${String(idx).padStart(2, '0')} · ${sec.dataset.label}</span>
-      <span class="rail-dot-pip"></span>
-    `;
-    btn.addEventListener('click', () => navigateTo(idx));
-    sideRail.appendChild(btn);
+  function menu(open) {
+    $('menu').setAttribute('aria-expanded',open);
+    $('contents').hidden=!open;
+  }
+  $('menu').onclick=()=>menu($('contents').hidden);
+  document.addEventListener('click',e=>{ if (!e.target.closest('#menu')) menu(false); });
+  document.addEventListener('focusin',e=>{ if(!e.target.closest('.top-hud')) menu(false); });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && !$('contents').hidden){ menu(false); $('menu').focus(); }
   });
-
-  function updateHud(idx) {
-    const num = String(idx).padStart(2, '0');
-    const maxNum = String(totalChapters - 1).padStart(2, '0');
-    hudCounter.textContent = `[ ${num} / ${maxNum} ]`;
-    hudBarFill.style.width = `${((idx + 1) / totalChapters) * 100}%`;
-    hudChapterName.textContent = chapters[idx].dataset.label || '';
-
-    const dots = sideRail.querySelectorAll('.rail-dot');
-    dots.forEach((d, i) => d.classList.toggle('is-active', i === idx));
-  }
-
-  function triggerCurtain(direction) {
-    if (!document.body.classList.contains('fx-on')) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    glassCurtain.classList.remove('is-sweeping-down', 'is-sweeping-up');
-    void glassCurtain.offsetWidth;
-    glassCurtain.classList.add(direction > 0 ? 'is-sweeping-down' : 'is-sweeping-up');
-  }
-
-  function triggerChapterCounters(idx) {
-    if (!window.ITOGI_FX || !window.ITOGI_FX.animateCount) return;
-    const sec = chapters[idx];
-    if (!sec || sec.dataset.counted === '1') return;
-    const counters = sec.querySelectorAll('[data-count]');
-    if (!counters.length) return;
-    sec.dataset.counted = '1';
-    counters.forEach((el) => {
-      const target = Number(el.dataset.count);
-      const suffix = el.dataset.suffix || '';
-      window.ITOGI_FX.animateCount(el, target, suffix);
+  let current=-1, queued=false;
+  function hud() {
+    queued=false;
+    const max=document.documentElement.scrollHeight-innerHeight;
+    const idx=scrollY>=max-2 ? 8 : Math.max(0,sections.findLastIndex(el => el.getBoundingClientRect().top <= innerHeight*.32));
+    $('hud-bar-fill').style.transform=`scaleX(${Math.min(1,Math.max(0,scrollY/max))})`;
+    if(current===idx) return;
+    current=idx;
+    text('hud-counter',`[ ${pad(idx)} / 08 ]`);
+    text('hud-chapter-name',sections[idx].dataset.label);
+    links.forEach((a,i)=>{
+      for(const el of [a,$('contents').children[i]]) {
+        if(i===idx) el.setAttribute('aria-current','location');
+        else el.removeAttribute('aria-current');
+      }
     });
   }
+  function schedule() { if (!queued){ queued=true; requestAnimationFrame(hud); } }
+  addEventListener('scroll',schedule,{passive:true});
+  addEventListener('resize',schedule);
+  new ResizeObserver(schedule).observe($('stage'));
 
-  function navigateTo(targetIdx) {
-    const clamped = Math.max(0, Math.min(totalChapters - 1, targetIdx));
-    if (document.body.classList.contains('mode-scroll')) {
-      chapters[clamped].scrollIntoView({ behavior: 'smooth', block: 'start' });
-      currentIdx = clamped;
-      updateHud(clamped);
-      triggerChapterCounters(clamped);
-      if (clamped === 0 && logo2026) logo2026.play();
-      if (clamped === 8 && logo2030) logo2030.play();
-      return;
-    }
-
-    if (clamped === currentIdx || isTransitioning) return;
-    const dir = clamped > currentIdx ? 1 : -1;
-    isTransitioning = true;
-    triggerCurtain(dir);
-
-    chapters.forEach((sec, i) => {
-      sec.classList.remove('is-active', 'is-above');
-      if (i < clamped) sec.classList.add('is-above');
-    });
-
-    chapters[clamped].scrollTop = 0;
-    chapters[clamped].classList.add('is-active');
-    currentIdx = clamped;
-    updateHud(clamped);
-    triggerChapterCounters(clamped);
-    if (clamped === 0 && logo2026) logo2026.play();
-    if (clamped === 8 && logo2030) logo2030.play();
-
-    const scrambleEl = chapters[clamped].querySelector('[data-scramble]');
-    if (scrambleEl && window.ITOGI_FX) {
-      window.ITOGI_FX.scrambleElement(scrambleEl);
-    }
-
-    setTimeout(() => {
-      isTransitioning = false;
-    }, 520);
-  }
-
-  function applyLayoutMode(mode) {
-    const effective = window.innerWidth < 960 ? 'scroll' : mode;
-    document.body.classList.toggle('mode-deck', effective === 'deck');
-    document.body.classList.toggle('mode-scroll', effective === 'scroll');
-    toggleModeLbl.textContent = effective === 'deck' ? 'СЛАЙДЫ' : 'СКРОЛЛ';
-    toggleModeBtn.setAttribute('aria-pressed', String(effective === 'deck'));
-
-    if (effective === 'scroll') {
-      chapters.forEach((c) => c.classList.remove('is-above', 'is-active'));
-      chapters[currentIdx].scrollIntoView({ behavior: 'auto', block: 'start' });
-    } else {
-      chapters.forEach((c, i) => {
-        c.classList.toggle('is-active', i === currentIdx);
-        c.classList.toggle('is-above', i < currentIdx);
-      });
-    }
-  }
-
-  toggleModeBtn.addEventListener('click', () => {
-    userModePreference = userModePreference === 'deck' ? 'scroll' : 'deck';
-    applyLayoutMode(userModePreference);
-  });
-
-  window.addEventListener('resize', () => {
-    applyLayoutMode(userModePreference);
-  });
-
-  document.getElementById('prev-slide').addEventListener('click', () => navigateTo(currentIdx - 1));
-  document.getElementById('next-slide').addEventListener('click', () => navigateTo(currentIdx + 1));
-  document.getElementById('start-deck').addEventListener('click', () => navigateTo(1));
-  document.getElementById('brand-home').addEventListener('click', () => navigateTo(0));
-  document.getElementById('back-to-top').addEventListener('click', () => navigateTo(0));
-  document.getElementById('switch-scroll-btn').addEventListener('click', () => {
-    userModePreference = 'scroll';
-    applyLayoutMode('scroll');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-
-  window.addEventListener('keydown', (e) => {
-    if (!document.body.classList.contains('mode-deck')) return;
-    const tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-
-    if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
-      e.preventDefault();
-      navigateTo(currentIdx + 1);
-    } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-      e.preventDefault();
-      navigateTo(currentIdx - 1);
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      navigateTo(0);
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      navigateTo(totalChapters - 1);
-    }
-  });
-
-  window.addEventListener(
-    'wheel',
-    (e) => {
-      if (!document.body.classList.contains('mode-deck')) return;
-      const active = chapters[currentIdx];
-      const canScrollInternal = active.scrollHeight > active.clientHeight + 4;
-      if (canScrollInternal) {
-        const atTop = active.scrollTop <= 2;
-        const atBottom = active.scrollTop + active.clientHeight >= active.scrollHeight - 2;
-        if ((e.deltaY > 0 && !atBottom) || (e.deltaY < 0 && !atTop)) {
-          return;
-        }
-      }
-
-      const now = Date.now();
-      if (now < wheelLockUntil) return;
-      wheelDeltaAcc += e.deltaY;
-      if (Math.abs(wheelDeltaAcc) >= 48) {
-        const dir = wheelDeltaAcc > 0 ? 1 : -1;
-        wheelDeltaAcc = 0;
-        wheelLockUntil = now + 580;
-        navigateTo(currentIdx + dir);
-      }
-    },
-    { passive: true }
-  );
-
-  let touchStartY = 0;
-  window.addEventListener(
-    'touchstart',
-    (e) => {
-      touchStartY = e.touches[0].clientY;
-    },
-    { passive: true }
-  );
-  window.addEventListener(
-    'touchend',
-    (e) => {
-      if (!document.body.classList.contains('mode-deck')) return;
-      const dy = touchStartY - e.changedTouches[0].clientY;
-      if (Math.abs(dy) > 55) {
-        navigateTo(currentIdx + (dy > 0 ? 1 : -1));
-      }
-    },
-    { passive: true }
-  );
-
-  const io = new IntersectionObserver(
-    (entries) => {
-      if (!document.body.classList.contains('mode-scroll')) return;
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-inview');
-          const idx = Number(entry.target.dataset.chapter);
-          if (!Number.isNaN(idx)) {
-            currentIdx = idx;
-            updateHud(idx);
-            triggerChapterCounters(idx);
-            if (idx === 8 && logo2030 && !chapters[8].dataset.logoPlayed) {
-              chapters[8].dataset.logoPlayed = '1';
-              logo2030.play();
-            }
-          }
-        }
-      });
-    },
-    { threshold: 0.18 }
-  );
-  chapters.forEach((sec) => io.observe(sec));
-
-  // ---------------- POPULATE CONTENT ---------------- //
-
-  const s = DATA.summary;
-
-  // 00: Cover Telemetry
-  const tele = document.getElementById('cover-telemetry');
-  const teleItems = [
-    { count: s.totalPosts, suffix: '', lbl: 'ПОСТОВ ЗА ГОД (218 + 397)' },
-    { count: s.totalWords, suffix: '', lbl: 'СЛОВ НАПИСАНО' },
-    { count: s.totalReactions, suffix: '', lbl: 'РЕАКЦИЙ СОБРАНО' },
-    { count: s.activeDaysCombined, suffix: ' / 342', lbl: 'АКТИВНЫХ ДНЕЙ' },
+  text('range','01.01 — '+date(data.meta.rangeEnd));
+  text('lead',`Два канала. За год — ${fmt(s.totalPosts)} публикации.`);
+  const counters=[
+    [s.totalPosts,'Публикации','M1 1h12v9H6l-3 3v-3H1z M4 4h6M4 7h4'],
+    [s.totalWords,'Слова','M1 5V2h12v3M7 2v10M4 12h6'],
+    [s.totalReactions,'Реакции','M7 13 1 7V3h2V1h3v2h2V1h3v2h2v4z'],
+    [s.activeDaysCombined,'Активные дни','M1 3h12v10H1z M4 1v4M10 1v4M1 6h12M4 9h2M8 9h2']
   ];
-  tele.innerHTML = teleItems
-    .map(
-      (item, i) => `
-      <div class="tele-cell stagger-child" style="--stagger-delay:${120 + i * 50}ms">
-        <div class="tele-val" data-count="${item.count}" data-suffix="${item.suffix}">${item.count.toLocaleString('ru-RU')}${item.suffix}</div>
-        <div class="tele-lbl mono">${item.lbl}</div>
-      </div>
-    `
-    )
-    .join('');
-
-  // 01: Channel Duet & Monthly Chart
-  const duet = document.getElementById('channel-duet');
-  duet.innerHTML = `
-    <div class="ch-card stagger-child" style="--stagger-delay:60ms">
-      <div class="ch-card-head">
-        <span class="ch-badge"><span class="swatch"></span>viwace</span>
-        <span class="mono muted">ОСНОВА · 2025→2026</span>
-      </div>
-      <div class="ch-metrics">
-        <div><div class="m-val" data-count="${s.viwacePosts}">${s.viwacePosts}</div><div class="m-lbl mono">постов в 2026</div></div>
-        <div><div class="m-val" data-count="${s.viwaceReactions}">${s.viwaceReactions}</div><div class="m-lbl mono">реакций</div></div>
-        <div><div class="m-val">${DATA.media.viwace.photo || 0}</div><div class="m-lbl mono">фото / работ</div></div>
-        <div><div class="m-val">${s.viwaceNightPct}%</div><div class="m-lbl mono">после 22:00</div></div>
-      </div>
-    </div>
-    <div class="ch-card is-vitxt-card stagger-child" style="--stagger-delay:120ms">
-      <div class="ch-card-head">
-        <span class="ch-badge"><span class="swatch hatch"></span>vi.txt</span>
-        <span class="mono muted">ДНЕВНИК · С 10.01</span>
-      </div>
-      <div class="ch-metrics">
-        <div><div class="m-val" data-count="${s.vitxtPosts}">${s.vitxtPosts}</div><div class="m-lbl mono">постов за год</div></div>
-        <div><div class="m-val" data-count="${s.vitxtReactions}">${s.vitxtReactions}</div><div class="m-lbl mono">реакций</div></div>
-        <div><div class="m-val">${DATA.media.vitxt.text || 0}</div><div class="m-lbl mono">текстов</div></div>
-        <div><div class="m-val">${s.vitxtNightPct}%</div><div class="m-lbl mono">после 22:00</div></div>
-      </div>
-    </div>
-  `;
-
-  const monthlyHost = document.getElementById('monthly-chart');
-  const monthlyReadout = document.getElementById('monthly-hover-readout');
-  window.ITOGI_CHARTS.renderMonthlyChart(monthlyHost, DATA, currentChartMode, monthlyReadout);
-
-  document.querySelectorAll('[data-chart-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-chart-mode]').forEach((b) => {
-        b.classList.remove('is-active');
-        b.setAttribute('aria-selected', 'false');
+  $('cover-telemetry').innerHTML=counters.map(([val,label,path],i)=>`
+    <div class="tele-cell"><div class="tele-val"><span>${fmt(val)}</span>${i===3?`<small> / ${days}</small>`:''}</div>
+    <div class="tele-lbl mono"><svg aria-hidden="true" viewBox="0 0 14 14"><path d="${path}"/></svg>${label}</div></div>`).join('');
+  const duet = [['viwace','sivelure','ОСНОВА · viwace','фото'],['vitxt','n.s.','ДНЕВНИК · vi.txt','текстов']];
+  $('channel-duet').innerHTML=duet.map(([key,name,tag,kind],i)=>{
+    const values=[s[key+'Posts'],s[key+'Reactions'],data.media[key][i?'text':'photo'],fmt(s[key+'NightPct'])+'%'];
+    return `<article class="ch-card ${i?'is-vitxt-card':''}">
+      <div class="ch-card-head"><span class="ch-badge"><i class="swatch ${i?'hatch':''}"></i>${name}</span>
+      <span class="mono muted">${tag}</span></div>
+      <div class="ch-metrics">${['постов','реакций',kind,'22–06 ч'].map((l,j)=>`<div><div class="m-val">${values[j]}</div><div class="m-lbl mono">${l}</div></div>`).join('')}</div></article>`;
+  }).join('');
+  const m=data.monthly;
+  text('peaks',duet.map(([key,name])=>{
+    const peak = Math.max(...m[key]);
+    return `${name} · ${m.fullLabels[m[key].indexOf(peak)].toLowerCase()} (${peak})`;
+  }).join('   /   '));
+  function group(selector, prop, render) {
+    const buttons=[...document.querySelectorAll(selector)];
+    function choose(btn){
+      buttons.forEach(b=>{
+        b.classList.toggle('is-active',b===btn);
+        b.setAttribute('aria-pressed',b===btn);
       });
-      btn.classList.add('is-active');
-      btn.setAttribute('aria-selected', 'true');
-      currentChartMode = btn.dataset.chartMode;
-      window.ITOGI_CHARTS.renderMonthlyChart(monthlyHost, DATA, currentChartMode, monthlyReadout);
-    });
-  });
-
-  // 02: Timeline
-  const timelineGrid = document.getElementById('timeline-grid');
-  function renderTimeline(qFilter) {
-    const items = qFilter === 'ALL' ? DATA.timeline : DATA.timeline.filter((i) => i.q === qFilter);
-    timelineGrid.innerHTML = items
-      .map((item, i) => {
-        const tagClass = item.ch === 'vi.txt' ? 'is-vitxt' : item.ch === 'both' ? 'is-both' : '';
-        const tagText = item.ch === 'both' ? 'viwace + vi.txt' : item.ch;
-        return `
-          <article class="tl-card stagger-child" style="--stagger-delay:${i * 28}ms">
-            <div class="tl-top">
-              <span class="mono" style="color:var(--ink);font-weight:600;">${item.date} · ${item.q}</span>
-              <span class="ch-tag mono ${tagClass}">${tagText}</span>
-            </div>
-            <h3 class="tl-title">${item.title}</h3>
-            <p class="tl-desc">${item.desc}</p>
-          </article>
-        `;
-      })
-      .join('');
+      render(btn.dataset[prop]);
+    }
+    buttons.forEach(b=>b.onclick=()=>choose(b));
+    choose(buttons[0]);
   }
-  renderTimeline('ALL');
+  group('[data-chart-mode]','chartMode',mode=>charts.renderMonthlyChart($('monthly-chart'),data,mode,$('monthly-hover-readout')));
 
-  document.querySelectorAll('#timeline-filters .seg-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('#timeline-filters .seg-btn').forEach((b) => b.classList.remove('is-active'));
-      btn.classList.add('is-active');
-      renderTimeline(btn.dataset.q);
-    });
-  });
-
-  // 03: Hourly Clock & Year Matrix
-  window.ITOGI_CHARTS.renderHourlyClock(
-    document.getElementById('hourly-clock'),
-    document.getElementById('weekday-strip'),
-    DATA,
-    document.getElementById('hourly-readout')
-  );
-  window.ITOGI_CHARTS.renderYearMatrix(
-    document.getElementById('year-matrix'),
-    document.getElementById('matrix-stats'),
-    DATA,
-    document.getElementById('matrix-readout')
-  );
-
-  // 04: Identity Evolution
-  const idRail = document.getElementById('identity-rail');
-  const idEra = document.getElementById('id-era-badge');
-  const idDate = document.getElementById('id-date-badge');
-  const idWord = document.getElementById('id-wordmark');
-  const idNote = document.getElementById('id-note');
-
-  let activeIdentityIdx = DATA.identity.viwace.length - 1;
-  function selectIdentity(idx) {
-    activeIdentityIdx = idx;
-    const item = DATA.identity.viwace[idx];
-    idEra.textContent = `${item.idx} // ${item.era}`;
-    idDate.textContent = item.date;
-    idWord.textContent = item.name;
-    idNote.textContent = item.note;
-    idRail.querySelectorAll('.id-chip').forEach((chip, i) => {
-      chip.classList.toggle('is-active', i === idx);
-      chip.setAttribute('aria-selected', String(i === idx));
-    });
+  // Keep a short, separate queue for each chapter, even when its rows
+  // enter in different frames. A long jump must never queue the whole page.
+  const nextEntry = new WeakMap();
+  function stagger(panel){
+    const chapter = panel.closest('.chapter');
+    const now = performance.now();
+    const start = Math.max(now, nextEntry.get(chapter) || 0);
+    // Tighten long sequences instead of giving several cards the same start.
+    const step = panel.matches('.id-chip,.branch-card') ? 54 :
+                 panel.matches('.tl-card') && start-now >= 400 ? 50 :
+                 panel.matches('.tl-card,.tele-cell') ? 112 : 148;
+    nextEntry.set(chapter,start + step);
+    panel.style.setProperty('--lag', Math.round(start-now)+'ms');
   }
+  const timelineObserver=new IntersectionObserver((entries,observer)=>{
+    for(const entry of entries) {
+      if(entry.isIntersecting && !reduce.matches) stagger(entry.target);
+    }
+    reveal(entries,observer);
+  });
+  group('[data-q]','q',filter=>{
+    timelineObserver.disconnect();
+    nextEntry.delete(sections[2]);
+    $('timeline-grid').innerHTML=['Q1','Q2','Q3','Q4'].map((q,index)=>{
+      if(filter!=='ALL' && filter!==q) return '';
+      const items=data.timeline.filter(t=>t.q===q);
+      const count=data.quarterly.combined[index];
+      return `<div class="quarter"><div class="quarter-mark"><b>${q}</b><span class="mono">${count} публ.</span></div><div>
+        ${items.map(t=>`<article class="tl-card">
+          <div class="tl-top mono">${t.date}<span>${t.ch==='both'?'оба канала':t.ch}</span></div>
+          <div><h3>${t.title}</h3><p>${t.desc}</p></div>
+        </article>`).join('')}</div></div>`;
+    }).join('');
+    document.querySelectorAll('.tl-card').forEach(card=>timelineObserver.observe(card));
+  });
+  function reveal(entries, observer) {
+    for(const entry of entries) if(entry.isIntersecting) {
+      entry.target.classList.add('is-inview');
+      observer.unobserve(entry.target);
+    }
+  }
+  text('peak-title',`Всё случается в ${pad(s.peakHour)}:00`);
+  text('night',`С 22:00 до 06:00 вышло ${s.nightCount} из ${s.totalPosts} публикаций (${fmt(s.nightPct)} %). Из них ${s.peakHourCount} — между ${pad(s.peakHour)}:00 и ${pad(s.peakHour+1)}:00. Время в экспорте — UTC+5.`);
+  charts.renderHourlyClock($('hourly-clock'),$('weekday-strip'),data,$('hourly-readout'));
+  charts.renderYearMatrix($('year-matrix'),$('matrix-stats'),data,$('matrix-readout'));
+  $('chapter-3').querySelector('.rhythm-grid').insertAdjacentHTML('afterend',`<p class="period mono">Последние публикации &nbsp; sivelure · ${date(data.meta.rangeEnds.viwace)} &nbsp; / &nbsp; n.s. · ${date(data.meta.rangeEnds.vitxt)} &nbsp; · &nbsp; ${s.activeDaysCombined} из ${days} дней с постами (${fmt(+(100*s.activeDaysCombined/days).toFixed(1))} %).</p>`);
 
-  idRail.innerHTML = DATA.identity.viwace
-    .map(
-      (item, i) => `
-      <button type="button" class="id-chip stagger-child" style="--stagger-delay:${i * 32}ms" role="option" data-id-idx="${i}">
-        <span class="mono muted" style="font-size:10px;">${item.idx} · ${item.date.slice(0, 7)}</span>
-        <span class="id-chip-name">${item.name}</span>
+  sections[4].querySelector('.ch-desc').textContent=`С января 2025-го у основного канала было ${names.length} названий и ${names.length-1} переименований. 12 октября появилось имя viwace, а 26 декабря — sivelure.`;
+  let selected=names.length-1;
+  function identity(i,animated=true) {
+    const item=names[i];
+    selected=i;
+    text('id-era-badge',item.idx+' // '+item.era);
+    text('id-date-badge',date(item.date));
+    text('id-note',item.note);
+    $('id-wordmark').setAttribute('aria-label',item.name);
+    fx.morph($('id-wordmark'),item.name,animated);
+    [...$('identity-rail').children].forEach((chip,j)=>chip.setAttribute('aria-pressed',i===j));
+  }
+  names.forEach((item,i)=>{
+    const btn=document.createElement('button');
+    btn.className='id-chip';
+    btn.innerHTML=`<span class="mono">${item.idx} · ${date(item.date)}</span><strong>${item.name}</strong>`;
+    btn.onclick=()=>identity(i);
+    $('identity-rail').append(btn);
+  });
+  identity(selected,false);
+  $('vitxt-branch').innerHTML=data.identity.vitxt.map(b=>`<div class="branch-card">
+    <span class="mono">${b.idx} &nbsp; ${b.date?.length===10?date(b.date):b.date||''}</span>
+    <strong>${b.name}</strong><p>${b.note}</p></div>`).join('');
+
+  $('releases-grid').innerHTML=data.releases.map(rel=>`
+    <article class="release-card">
+      <button type="button" class="release-canvas-wrap" aria-label="Детализация обложки ${rel.title}" aria-pressed="false">
+        <canvas class="pixel-art-canvas" data-pixel-mode="${rel.mode}" aria-hidden="true"></canvas>
       </button>
-    `
-    )
-    .join('');
-
-  idRail.querySelectorAll('.id-chip').forEach((btn) => {
-    btn.addEventListener('click', () => selectIdentity(Number(btn.dataset.idIdx)));
-  });
-  selectIdentity(activeIdentityIdx);
-
-  document.getElementById('vitxt-branch').innerHTML = DATA.identity.vitxt
-    .map(
-      (b, i) => `
-      <div class="branch-card stagger-child" style="--stagger-delay:${180 + i * 45}ms">
-        <div class="mono muted" style="font-size:10.5px;margin-bottom:4px;">vi.txt // ${b.idx} · ${b.date}</div>
-        <strong style="display:block;margin-bottom:3px;font-family:var(--font-display);font-size:15px;">${b.name}</strong>
-        <span class="muted">${b.note}</span>
+      <div class="release-body">
+        <div class="release-top mono"><span>${rel.tag}</span><span>${rel.date}</span></div>
+        <h3 class="release-title">${rel.title}</h3><p class="release-desc">${rel.desc}</p>
+        <div class="release-foot mono"><strong>${rel.metric}</strong><span class="muted">${rel.link}</span></div>
       </div>
-    `
-    )
-    .join('');
+    </article>`).join('');
+  document.querySelectorAll('.pixel-art-canvas').forEach(c=>new fx.PixelArtwork(c,c.dataset.pixelMode,c.parentElement));
 
-  // 05: Releases & Bayer Pixel Art
-  const relGrid = document.getElementById('releases-grid');
-  relGrid.innerHTML = DATA.releases
-    .map(
-      (rel, i) => `
-      <article class="release-card stagger-child" style="--stagger-delay:${i * 45}ms" tabindex="0">
-        <div class="release-canvas-wrap">
-          <canvas class="pixel-art-canvas" data-pixel-mode="${rel.mode}" aria-hidden="true"></canvas>
-        </div>
-        <div class="release-body">
-          <div class="release-top mono">
-            <span>${rel.tag}</span>
-            <span>${rel.date}</span>
-          </div>
-          <h3 class="release-title">${rel.title}</h3>
-          <p class="release-desc">${rel.desc}</p>
-          <div class="release-foot mono">
-            <strong>${rel.metric}</strong>
-            <span class="muted">${rel.link}</span>
-          </div>
-        </div>
-      </article>
-    `
-    )
-    .join('');
+  sections[6].querySelector('.ch-desc').textContent=`В текстах и подписях — ${fmt(s.totalWords)} слов. За год в каналах появилось ${data.media.combined.photo} фото и ${data.media.combined.audio} аудиозаписей. Читатели оставили ${fmt(s.totalReactions)} реакций.`;
+  charts.renderAnatomy($('media-breakdown'),$('reaction-dna'),$('top-posts-list'),$('lexicon-ascii'),data);
+  sections[6].querySelector('.anatomy-grid').insertAdjacentHTML('afterend','<p class="period mono">Слова считаем по пробелам в обычном тексте и подписях. '+data.meta.richMessageCount+' постов со сложной разметкой входят в статистику публикаций и реакций, но их содержимое не входит в подсчёт слов.</p>');
 
-  if (window.ITOGI_FX) {
-    relGrid.querySelectorAll('.release-card').forEach((card) => {
-      const cvs = card.querySelector('.pixel-art-canvas');
-      new window.ITOGI_FX.PixelArtwork(cvs, cvs.dataset.pixelMode, card);
-    });
-  }
-
-  // 06: Anatomy
-  window.ITOGI_CHARTS.renderAnatomy(
-    document.getElementById('media-breakdown'),
-    document.getElementById('reaction-dna'),
-    document.getElementById('top-posts-list'),
-    document.getElementById('lexicon-ascii'),
-    DATA
-  );
-
-  // 07: Facts & Quotes
-  document.getElementById('facts-grid').innerHTML = DATA.facts
-    .map(
-      (f, i) => `
-      <article class="fact-card prism-hover stagger-child" style="--stagger-delay:${i * 38}ms">
-        <div class="mono muted" style="font-size:10px;">${f.code}</div>
-        <h3 class="fact-title">${f.title}</h3>
-        <div class="fact-stat">${f.stat}</div>
-        <p class="fact-text">${f.text}</p>
-      </article>
-    `
-    )
-    .join('');
-
-  const qText = document.getElementById('quote-text');
-  const qChannel = document.getElementById('quote-channel');
-  const qDate = document.getElementById('quote-date');
-  const qContext = document.getElementById('quote-context');
-  const qCounter = document.getElementById('quote-counter');
-
-  function renderQuote(idx) {
-    const list = DATA.quotes;
-    currentQuoteIdx = (idx + list.length) % list.length;
-    const q = list[currentQuoteIdx];
-    qText.style.opacity = '0';
-    setTimeout(() => {
-      qText.textContent = `«${q.quote}»`;
-      qChannel.textContent = `[${q.channel}]`;
-      qDate.textContent = q.date;
-      qContext.textContent = q.context;
-      qCounter.textContent = `${currentQuoteIdx + 1} / ${list.length}`;
-      qText.style.opacity = '1';
-    }, 110);
+  $('facts-grid').innerHTML=data.facts.map(f=>`<article class="fact-card">
+    <div class="mono muted">${f.code}</div><h3 class="fact-title">${f.title}</h3>
+    <div class="fact-stat">${f.stat}</div><p class="fact-text">${f.text}</p></article>`).join('');
+  let quote=0;
+  function renderQuote(i) {
+    const n=data.quotes.length;
+    quote=(i+n)%n;
+    const q=data.quotes[quote];
+    text('quote-text','«'+q.quote+'»');
+    text('quote-channel','['+q.channel+']');
+    text('quote-date',q.date);
+    text('quote-context',q.context);
+    text('quote-counter',`${quote+1} / ${n}`);
+    $('quote-dots').innerHTML=data.quotes.map((_,j)=>`<i class="${j===quote?'on':''}"></i>`).join('');
+    $('quote-text').getAnimations().forEach(a=>a.cancel());
+    if(!reduce.matches) $('quote-text').animate([{opacity:.2,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
   }
   renderQuote(0);
-  document.getElementById('quote-prev').addEventListener('click', () => renderQuote(currentQuoteIdx - 1));
-  document.getElementById('quote-next').addEventListener('click', () => renderQuote(currentQuoteIdx + 1));
+  $('quote-prev').onclick=()=>renderQuote(quote-1);
+  $('quote-next').onclick=()=>renderQuote(quote+1);
 
-  // 08: Countdown to 2030-01-01
-  const cdEl = document.getElementById('countdown-2030');
-  const target2030 = new Date('2030-01-01T00:00:00Z').getTime();
-  function updateCountdown() {
-    const diff = Math.max(0, target2030 - Date.now());
-    const days = Math.floor(diff / 86400000);
-    const hrs = Math.floor((diff % 86400000) / 3600000);
-    const mins = Math.floor((diff % 3600000) / 60000);
-    const secs = Math.floor((diff % 60000) / 1000);
-    cdEl.textContent = `${days} дн · ${String(hrs).padStart(2, '0')} ч · ${String(mins).padStart(2, '0')} м · ${String(secs).padStart(2, '0')} с`;
+  fx.init();
+  if(document.querySelector('.static-cover')) {
+    sections[5].querySelector('.ch-desc').textContent='Шесть работ за год, от своего движка до альбомов.';
   }
-  updateCountdown();
-  setInterval(updateCountdown, 1000);
-
-  // Initialize Monochrome ASCII Fields & Gradual Pixel Logo Assembly
-  if (window.ITOGI_FX) {
-    new window.ITOGI_FX.AsciiField(document.getElementById('ascii-cover'), document.getElementById('chapter-0')).start();
-    new window.ITOGI_FX.AsciiField(document.getElementById('ascii-finale'), document.getElementById('chapter-8')).start();
-
-    logo2026 = new window.ITOGI_FX.PixelLogoAssembler(
-      document.getElementById('pixel-logo-2026'),
-      document.querySelector('.cover-title-visual'),
-      '2026'
-    );
-    logo2030 = new window.ITOGI_FX.PixelLogoAssembler(
-      document.getElementById('pixel-logo-2030'),
-      document.querySelector('.finale-year'),
-      '2030'
-    );
+  const panels = document.querySelectorAll([
+    '.tele-cell', '.ch-card', '.chart-panel', '.rhythm-left', '.rhythm-right',
+    '.identity-prism', '.id-chip', '.branch-card', '.release-card', '.microsites-strip',
+    '.anatomy-col', '.fact-card', '.quote-prism'
+  ].join(','));
+  if (!reduce.matches) {
+    const entrance = new IntersectionObserver(entries => {
+      entries.forEach(({target,isIntersecting}) => {
+        if(!isIntersecting) return;
+        entrance.unobserve(target);
+        target.classList.remove('awaiting-entry');
+        if (reduce.matches || target.matches(':focus-within')) return;
+        stagger(target);
+        target.classList.add('assembling');
+      });
+    });
+    panels.forEach(panel => {
+      panel.classList.add('awaiting-entry');
+      entrance.observe(panel);
+    });
+    function finish(el) {
+      el.classList.remove('assembling','awaiting-entry');
+      el.style.removeProperty('--lag');
+    }
+    for(const event of ['animationend','animationcancel']){
+      $('stage').addEventListener(event,e=>{if(e.animationName==='assemble') finish(e.target);});
+    }
+    reduce.addEventListener('change',()=>{
+      entrance.disconnect();
+      panels.forEach(finish);
+    },{once:true});
   }
-
-  applyLayoutMode(userModePreference);
-  updateHud(0);
-  triggerChapterCounters(0);
+  const observer=new IntersectionObserver((entries,obs)=>{
+    reveal(entries,obs);
+    for(const entry of entries) if(entry.isIntersecting) {
+      const i=+entry.target.dataset.chapter;
+      if(i===0) document.querySelectorAll('.tele-val span').forEach((el,k)=>fx.counter(el,counters[k][0]));
+      if(i===4 && selected===names.length-1) fx.morph($('id-wordmark'),'sivelure',true,'viwace');
+      if(i===8) fx.morph($('final-name'),'sivelure',true,'viwace');
+    }
+  },{rootMargin:'0px 0px -12% 0px'});
+  sections.forEach(sec=>observer.observe(sec));
+  hud();
 })();
