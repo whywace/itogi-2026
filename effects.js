@@ -59,7 +59,9 @@
       const update=()=>{
         cancelAnimationFrame(this.frame); this.frame=0;
         this.full=true;
-        if(this.visible && !document.hidden) this.request();
+        const active=this.visible && !document.hidden;
+        this.canvas.style.animationPlayState=active && !motion.matches?'running':'paused';
+        if(active) this.request();
       };
       new ResizeObserver(()=>{this.build();update();}).observe(canvas);
       new IntersectionObserver(([entry])=>{ this.visible=entry.isIntersecting;update(); }).observe(canvas);
@@ -74,6 +76,9 @@
       const size=mobile?config.mobileCell:Math.max(config.cell,Math.ceil(w/210));
       this.ctx=fit(this.canvas,w,h);
       this.size=size;
+      this.band=0;
+      this.bands=mobile ? 3 : 6;
+      this.strips=Array.from({length:this.bands},()=>[]);
       this.cells=[];
       const atlas=this.atlas=document.createElement('canvas');
       const ac=fit(atlas,config.glyphs.length*size,size);
@@ -94,7 +99,12 @@
         const tone=ink*fade*1.12*guard;
         if(tone<.018 || grain>tone*4.5*config.density) continue;
         const value=tone+(grain-.5)*config.grain+(BAYER_4X4[j%4][i%4]/16-.5)*config.dither;
-        this.cells.push({x,y,tone:value,phase:u*10+v*5+grain*.25});
+        const point={x,y,tone:value,phase:u*10+v*5+grain*.25};
+        this.cells.push(point);
+        // Include the neighbouring rows that drift across each clip boundary.
+        const first=Math.max(0,Math.floor((y-size)*this.bands/h));
+        const last=Math.min(this.bands-1,Math.floor((y+2*size)*this.bands/h));
+        for(let band=first;band<=last;band++) this.strips[band].push(point);
       }
       this.w=w;this.h=h;
       this.full=true;
@@ -105,19 +115,18 @@
       const time=motion.matches?0:now*config.speed;
       const sw=this.atlas.width/config.glyphs.length;
       // The two ribbons drift slowly, so refresh the grid in horizontal strips.
-      const bands=this.w<650 ? 3 : 6;
+      const bands=this.bands;
+      const points=full?this.cells:this.strips[this.band];
       const top=full?0:Math.floor(this.h*this.band/bands);
       const bottom=full?this.h:Math.floor(this.h*(this.band+1)/bands);
       this.band=(this.band+1)%bands;
-      const pad=cell*2;
       c.save();
       c.beginPath();
       c.rect(0,top,this.w,bottom-top);
       c.clip();
       c.clearRect(0,0,this.w,this.h);
-      for(const point of this.cells){
+      for(const point of points){
         let {x,y,tone,phase}=point;
-        if(y<top-pad || y>bottom+pad) continue;
         const pulse=Math.sin(time+phase);
         tone+=.05*pulse;
         y+=pulse*cell*.75;
@@ -131,73 +140,62 @@
     }
   }
 
-  // Use the original Pixelify outline as the sampling mask.
+  // The SVG is the permanent first frame. Only the local ASCII shimmer needs JS.
   function logo(canvas) {
-    const title=canvas.previousElementSibling;
-    if(!canvas.getContext('2d')) { canvas.hidden=true; return; }
-    let blocks=[],cell,ctx,w,h,start,frame=0,visible=false;
-    let pointer={x:0,y:0,at:-1e5};
-    function resize(){
-      w=canvas.clientWidth;h=canvas.clientHeight;
-      if(!w||!h) return;
-      ctx=fit(canvas,w,h);
-      const off=document.createElement('canvas');
-      off.width=w;off.height=h;
-      const tmp=off.getContext('2d'), font=parseFloat(getComputedStyle(title).fontSize);
-      tmp.font=`700 ${font}px "Pixelify Sans"`;
-      tmp.textAlign='center';tmp.textBaseline='middle';
-      tmp.fillText('2026',w/2,h/2);
-      const pixels=tmp.getImageData(0,0,w,h).data;
-      cell=Math.max(3,Math.round(font/26));
-      blocks=[];
-      for(let y=0;y<h;y+=cell) for(let x=0;x<w;x+=cell){
-        const mx=x+Math.floor(cell/2), my=y+Math.floor(cell/2);
-        if(mx<w && my<h && pixels[4*(my*w+mx)+3]>95)
-          blocks.push({x,y,random:noise(x,y),delay:.4*x/w+.36*noise(y,x)});
-      }
-      title.classList.toggle('drawn',blocks.length>0);
-      draw(performance.now());
+    const ctx=canvas.getContext('2d'), shape=document.getElementById('year-shape');
+    if(!ctx || !shape || !window.Path2D) { canvas.hidden=true; return; }
+    const path=new Path2D(shape.getAttribute('d'));
+    const {width:cols,height:rows}=shape.ownerSVGElement.viewBox.baseVal;
+    const blocks=[];
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+      if(ctx.isPointInPath(path,x+.5,y+.5,'evenodd')) blocks.push({x,y,seed:noise(x,y)});
     }
-    function draw(now){
+    let frame=0, px, py, at, w, h, cell, ox, oy;
+    function clear(){
       cancelAnimationFrame(frame);
-      if(!ctx) return;
-      if(!start && visible) start=now;
-      const progress=motion.matches||!start?1:clamp((now-start)/1160);
-      const power=motion.matches?0:clamp(1-(now-pointer.at)/690);
+      frame=0;
       ctx.clearRect(0,0,w,h);
-      ctx.fillStyle='#0b0b0d';ctx.font=`bold ${cell}px monospace`;
-      for(const {x,y,random,delay} of blocks){
-        const k=clamp((progress-delay)/.24);
-        if(k===0) continue;
-        const dx=x-pointer.x,dy=y-pointer.y;
-        const influence=power*clamp(1-Math.sqrt(dx*dx+dy*dy)/(cell*6));
-        const py=y+Math.round((1-k)*3*(random-.5))*cell;
-        if(k<.6 || (influence>.22 && random<.44)){
-          ctx.fillText(glyph(.35+.45*random),x,py+cell*.85);
-        }else{
-          ctx.globalAlpha=1-.47*influence;
-          const gap=cell>6 ? .37 : .2;
-          ctx.fillRect(x,py,cell-gap,cell-gap);
-          ctx.globalAlpha=1;
+    }
+    new ResizeObserver(()=>{
+      w=canvas.clientWidth;h=canvas.clientHeight;
+      if(!w || !h) return;
+      fit(canvas,w,h);
+      cell=Math.min(w/cols,h/rows);
+      ox=(w-cols*cell)/2;oy=(h-rows*cell)/2;
+      clear();
+    }).observe(canvas);
+    function draw(now){
+      frame=0;
+      ctx.clearRect(0,0,w,h);
+      const power=clamp(1-(now-at)/690);
+      if(!power || motion.matches || document.hidden) return;
+      ctx.font=`bold ${cell}px monospace`;
+      for(const {x,y,seed} of blocks){
+        const dx=x+.5-px,dy=y+.5-py;
+        if(dx*dx+dy*dy>=36) continue;
+        const k=power*clamp(1-Math.hypot(dx,dy)/6);
+        const left=ox+x*cell,top=oy+y*cell;
+        ctx.globalAlpha=k*(seed<.44 ? .98 : .46);
+        ctx.fillStyle='#fff';
+        ctx.fillRect(left,top,cell,cell);
+        if(seed<.44){
+          ctx.fillStyle='#0b0b0d';
+          ctx.fillText(glyph(.35+.45*seed),left,top+cell*.85);
         }
       }
-      if(visible && !document.hidden && (progress<1||power>0)) frame=requestAnimationFrame(draw);
+      ctx.globalAlpha=1;
+      frame=requestAnimationFrame(draw);
     }
     function react(e){
-      if(motion.matches) return;
-      const r=canvas.getBoundingClientRect();
-      pointer={x:e.clientX-r.left,y:e.clientY-r.top,at:performance.now()};
-      cancelAnimationFrame(frame);
-      frame=requestAnimationFrame(draw);
+      if(motion.matches || !cell) return;
+      px=(e.offsetX-ox)/cell;py=(e.offsetY-oy)/cell;
+      at=performance.now();
+      if(!frame) frame=requestAnimationFrame(draw);
     }
     canvas.addEventListener('pointermove',react,{passive:true});
     canvas.addEventListener('pointerdown',react,{passive:true});
-    document.fonts.ready.then(()=>{
-      new ResizeObserver(resize).observe(canvas);
-      new IntersectionObserver(([e])=>{visible=e.isIntersecting;draw(performance.now());}).observe(canvas);
-      motion.addEventListener('change',()=>draw(performance.now()));
-      document.addEventListener('visibilitychange',()=>draw(performance.now()));
-    });
+    motion.addEventListener('change',clear);
+    document.addEventListener('visibilitychange',clear);
   }
 
   const jobs=new WeakMap();
@@ -254,13 +252,24 @@
       }
       this.blockSize = 6;
       this.targetBlock = 6;
-      this.animating = false;
+      this.canvas.width=360;
+      this.canvas.height=112;
+      this.layers=new Map();
       this.render();
       let pinned=false;
       const setFocus=focused=>{
         this.targetBlock = focused||pinned ? 2 : 6;
-        if (motion.matches) { this.blockSize=this.targetBlock; this.render(); }
-        else if(!this.animating) this.step();
+        cancelAnimationFrame(this.frame);
+        if(this.blockSize===this.targetBlock) return;
+        const from=this.blockSize, start=performance.now();
+        const step=now=>{
+          const t=motion.matches ? 1 : clamp((now-start)/360);
+          this.blockSize=from+(this.targetBlock-from)*t*t*(3-2*t);
+          this.render();
+          if(t<1) this.frame=requestAnimationFrame(step);
+        };
+        if(motion.matches) step(start);
+        else this.frame=requestAnimationFrame(step);
       };
       card.onpointerenter=e=>{if(e.pointerType==='mouse')setFocus(true);};
       card.onpointerleave=()=>setFocus(false);
@@ -271,20 +280,6 @@
         card.setAttribute('aria-pressed',pinned);
         setFocus(pinned);
       };
-    }
-
-    step() {
-      this.animating = true;
-      const diff = this.targetBlock - this.blockSize;
-      if (Math.abs(diff) < 0.15) {
-        this.blockSize = this.targetBlock;
-        this.render();
-        this.animating = false;
-        return;
-      }
-      this.blockSize += diff * 0.25;
-      this.render();
-      requestAnimationFrame(() => this.step());
     }
 
     sampleField(nx, ny) {
@@ -337,17 +332,24 @@
     }
 
     render() {
-      const w = 360;
-      const h = 112;
-      if (this.canvas.width !== w) {
-        this.canvas.width = w;
-        this.canvas.height = h;
+      const size=Math.floor(this.blockSize), mix=this.blockSize-size;
+      this.ctx.drawImage(this.layer(size),0,0);
+      if(mix>0){
+        this.ctx.globalAlpha=mix;
+        this.ctx.drawImage(this.layer(size+1),0,0);
+        this.ctx.globalAlpha=1;
       }
-      const ctx = this.ctx;
+    }
+
+    // Only five distinct dither grids exist. Generate each at most once.
+    layer(bs) {
+      if(this.layers.has(bs)) return this.layers.get(bs);
+      const layer=document.createElement('canvas');
+      const w=layer.width=this.canvas.width, h=layer.height=this.canvas.height;
+      const ctx=layer.getContext('2d');
       ctx.fillStyle = '#f6f6f4';
       ctx.fillRect(0, 0, w, h);
 
-      const bs = Math.max(2, Math.round(this.blockSize));
       const cols = Math.ceil(w / bs);
       const rows = Math.ceil(h / bs);
 
@@ -366,6 +368,8 @@
           }
         }
       }
+      this.layers.set(bs,layer);
+      return layer;
     }
   }
 

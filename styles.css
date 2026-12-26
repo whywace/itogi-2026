@@ -1,4 +1,4 @@
-@font-face{font-family:"Pixelify Sans";src:url(fonts/pixelifysans.ttf);font-weight:400 700;font-display:swap}
+@font-face{font-family:"Pixelify Sans";src:url(fonts/pixelifysans.ttf);font-weight:400 700;font-display:block}
 @font-face{font-family:"Inter";src:url(fonts/inter.ttf);font-weight:100 900;font-display:swap}
 @font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrainsmono.ttf);font-weight:100 800;font-display:swap}
 :root {
@@ -468,8 +468,9 @@ code {
   --radius-card: 10px;
   --margin: clamp(58px, 7vw, 148px);
   --hud: 60px;
-  --fast: 160ms;
+  --fast: 220ms;
   --enter: 960ms;
+  --ease-enter: cubic-bezier(.22,.61,.25,1);
 }
 html {scroll-behavior:smooth;scroll-padding-top:var(--hud)}
 body {
@@ -492,7 +493,7 @@ button, a, .release-card {transition:background-color var(--fast),color var(--fa
 .brand-mark:hover .brand-dot {transform:rotate(90deg) scale(.8)}
 .hud-progress-wrap {position:absolute;left:50%;transform:translateX(-50%);font-size:11px;white-space:nowrap}
 .hud-bar-track {width:clamp(90px,12vw,230px);height:2px;background:var(--line)}
-#hud-bar-fill {display:block;height:100%;background:var(--ink);transform-origin:left}
+#hud-bar-fill {display:block;height:100%;background:var(--ink);transform:scaleX(0);transform-origin:left}
 #hud-chapter-name {width:115px}
 #menu {border:1px solid var(--line-strong);border-radius:24px;padding:8px 16px;gap:10px}
 #menu i {width:12px;height:12px;background:radial-gradient(currentColor 1.25px,transparent 1.5px) 0 0 /4px 4px}
@@ -538,20 +539,22 @@ button, a, .release-card {transition:background-color var(--fast),color var(--fa
 .cover-top-meta span:first-child::before,.cover-top-meta span:last-child::after {content:"+";font:16px var(--font-mono)}
 .cover-center {display:flex;flex-direction:column;justify-content:center;align-items:center;gap:clamp(15px,3vh,40px);position:relative}
 .cover-hero-stack {position:relative;display:flex;align-items:center;justify-content:center}
-.cover-title-visual {font:700 min(21vw,35vh,335px)/.88 var(--font-display);letter-spacing:0;margin:0;user-select:none}
-.cover-title-visual.drawn {color:transparent}
+.cover-title-visual {font-size:min(21vw,35vh,335px);width:2.412em;height:.88em;margin:0;user-select:none}
+.cover-title-visual svg {position:absolute;inset:-2%;width:104%;height:104%;display:block}
 .pixel-logo-canvas {position:absolute;inset:-2%;width:104%;height:104%;cursor:crosshair}
 .cover-glass-strip {position:absolute;top:45%;width:117%;height:15%;background:#ffffff30;border-block:1px solid #18181829;backdrop-filter:blur(1.35px);pointer-events:none}
 .cover-glass-bar {max-width:714px;padding:18px 22px;border-color:#15151545;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 7px 24px #00000008}
 .display-sub {font-size:24px;line-height:1.05;letter-spacing:-.035em}
 .display-sub span,.prism-origin span {font:normal .88em var(--font-mono)}
-.lead-copy {font-size:14px}
+.lead-copy {font-size:14px;min-height:1lh}
 .cta-btn {display:inline-flex;flex:none;align-items:center;justify-content:center;gap:22px;background:var(--ink);border-radius:32px;color:white;font-size:14px;min-height:48px;padding:0 22px;font-weight:500}
 .cta-btn span {font:20px var(--font-mono);transition:transform 180ms}
 .cta-btn:hover {background:#303032}
 .cta-btn:hover span {transform:translateY(3px)}
 .cover-telemetry {gap:0;border-block:1px solid var(--line-strong);padding:20px 0;background:#ffffffc9}
 .tele-cell {display:flex;flex-direction:column;gap:6px;padding-left:clamp(18px,3vw,54px);border-left:1px solid var(--line-strong);background:none}
+.tele-val:empty,.tele-lbl:empty {height:1lh}
+.tele-cell:has(.tele-val:empty) {visibility:hidden}
 .tele-cell:first-child {padding-left:0;border-left:0}
 .tele-val {font:700 clamp(34px,3.45vw,54px)/1 var(--font-display);letter-spacing:-.045em;white-space:nowrap}
 .tele-val small {font-size:.61em;color:var(--ink-muted);letter-spacing:-.03em}
@@ -632,25 +635,31 @@ button, a, .release-card {transition:background-color var(--fast),color var(--fa
 /* The moving edge is 64px tall. The mask is released once the panel settles. */
 @keyframes assemble {
   from {
-    opacity:0; transform:translateY(13px);
+    opacity:0; transform:translateY(10px);
     mask:var(--edge-mask) repeat-x 0 -2048px;
   }
-  72% {opacity:1}
+  82% {opacity:1}
   to {
     opacity:1; transform:translateY(0);
     mask:var(--edge-mask) repeat-x 0 calc(100% + 65px);
   }
 }
-@keyframes enter {from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:none}}
+@keyframes year-in {from {opacity:.23;transform:translateY(6px)}}
+@keyframes drift {from {transform:translate3d(-3px,2px,0)}to {transform:translate3d(3px,-2px,0)}}
+@keyframes enter {from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media screen and (prefers-reduced-motion:no-preference) {
-  .chapter.is-inview .chapter-head {animation:enter 720ms cubic-bezier(.24,.65,.24,1)}
-  .tl-card.is-inview {animation:enter 780ms cubic-bezier(.24,.65,.24,1) var(--lag,0ms) backwards}
+  .chapter.is-inview .chapter-head {animation:enter 720ms var(--ease-enter)}
+  .tl-card.is-inview {animation:enter 780ms var(--ease-enter) var(--lag,0ms) backwards}
   .awaiting-entry:not(:focus-within) {opacity:0}
   .assembling:not(:focus-within) {
     --edge-mask:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="16" height="2048" viewBox="0 0 16 2048"%3E  %3Cpath d="M0 0h16v1984H0z"/%3E  %3Cpath d="M0 1984h4v4h-4z M4 1984h4v4h-4z M8 1984h4v4h-4z M12 1984h4v4h-4z             M0 1988h4v4h-4z M4 1988h4v4h-4z M8 1988h4v4h-4z M12 1988h4v4h-4z             M0 1992h4v4h-4z M4 1992h4v4h-4z M12 1992h4v4h-4z          M0 1996h4v4h-4z M4 1996h4v4h-4z M8 1996h4v4h-4z M12 1996h4v4h-4z             M4 2000h4v4h-4z M12 2000h4v4h-4z       M0 2004h4v4h-4z M8 2004h4v4h-4z M12 2004h4v4h-4z          M4 2008h4v4h-4z M12 2008h4v4h-4z       M0 2012h4v4h-4z M4 2012h4v4h-4z M8 2012h4v4h-4z          M4 2016h4v4h-4z M12 2016h4v4h-4z       M0 2020h4v4h-4z M8 2020h4v4h-4z       M4 2024h4v4h-4z    M0 2028h4v4h-4z M8 2028h4v4h-4z       M8 2036h4v4h-4z    M0 2044h4v4h-4z   "/%3E%3C/svg%3E');
-    animation:assemble var(--enter) cubic-bezier(.27,.58,.22,1) var(--lag,0ms) backwards;
+    animation:assemble var(--enter) var(--ease-enter) var(--lag,0ms) backwards;
   }
-  .cover-glass-bar {animation:enter 650ms var(--ease-out)}
+  .cover-title-visual svg {animation:year-in 860ms var(--ease-enter)}
+  .cover-glass-bar {animation:enter 760ms var(--ease-enter)}
+  #hud-bar-fill {transition:transform 100ms linear}
+  .ascii-bg-canvas:not(.static-field) {animation:drift 14s ease-in-out infinite alternate paused}
+  #ascii-finale:not(.static-field) {animation-direction:alternate-reverse}
   .is-inview .finale-layout .cta-btn {animation:enter 540ms .86s var(--ease-out) backwards}
 }
 @media(prefers-reduced-motion:reduce){
@@ -711,12 +720,12 @@ button, a, .release-card {transition:background-color var(--fast),color var(--fa
   .cover-top-meta {font-size:10px;letter-spacing:0}
   .cover-top-meta span {gap:6px}
   .cover-top-meta span:first-child::before,.cover-top-meta span:last-child::after {display:none}
-  .cover-title-visual {font-size:32vw;line-height:.94}
+  .cover-title-visual {font-size:32vw;height:.94em}
   .cover-center {gap:28px}
   .cover-glass-bar {align-items:start;flex-direction:column;gap:16px;padding:17px}
   .cover-glass-bar .cta-btn {width:100%;min-height:44px;justify-content:space-between}
   .display-sub {font-size:23px;margin-bottom:5px}
-  .lead-copy {font-size:13px}
+  .lead-copy {font-size:13px;min-height:1lh}
   .chapter-inner {gap:18px}
   .ch-title {font-size:clamp(34px,9vw,48px)}
   .ch-index {font-size:11px;margin-bottom:9px}

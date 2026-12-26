@@ -35,11 +35,12 @@
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape' && !$('contents').hidden){ menu(false); $('menu').focus(); }
   });
-  let current=-1, queued=false;
+  let current=-1, queued=false, tops=[];
   function hud() {
     queued=false;
     const max=document.documentElement.scrollHeight-innerHeight;
-    const idx=scrollY>=max-2 ? 8 : Math.max(0,sections.findLastIndex(el => el.getBoundingClientRect().top <= innerHeight*.32));
+    if(!tops.length) tops=sections.map(el=>el.getBoundingClientRect().top+scrollY);
+    const idx=scrollY>=max-2 ? 8 : Math.max(0,tops.findLastIndex(top=>top<=scrollY+innerHeight*.32));
     $('hud-bar-fill').style.transform=`scaleX(${Math.min(1,Math.max(0,scrollY/max))})`;
     if(current===idx) return;
     current=idx;
@@ -54,8 +55,10 @@
   }
   function schedule() { if (!queued){ queued=true; requestAnimationFrame(hud); } }
   addEventListener('scroll',schedule,{passive:true});
-  addEventListener('resize',schedule);
-  new ResizeObserver(schedule).observe($('stage'));
+  function relayout(){ tops=[];schedule(); }
+  addEventListener('resize',relayout);
+  const layout=new ResizeObserver(relayout);
+  sections.forEach(section=>layout.observe(section));
 
   text('range','01.01 — '+date(data.meta.rangeEnd));
   text('lead',`Два канала. За год — ${fmt(s.totalPosts)} публикации.`);
@@ -198,9 +201,12 @@
     text('quote-counter',`${quote+1} / ${n}`);
     $('quote-dots').innerHTML=data.quotes.map((_,j)=>`<i class="${j===quote?'on':''}"></i>`).join('');
     $('quote-text').getAnimations().forEach(a=>a.cancel());
-    if(!reduce.matches) $('quote-text').animate([{opacity:.2,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
+    if(!reduce.matches) $('quote-text').animate([{opacity:.2,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.22,.61,.25,1)'});
   }
   renderQuote(0);
+  reduce.addEventListener('change',()=>{
+    if(reduce.matches) $('quote-text').getAnimations().forEach(animation=>animation.cancel());
+  });
   $('quote-prev').onclick=()=>renderQuote(quote-1);
   $('quote-next').onclick=()=>renderQuote(quote+1);
 
