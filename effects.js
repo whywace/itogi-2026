@@ -1,96 +1,107 @@
-(function () {
-  const prefersReduced = () =>
-    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const fxEnabled = () => document.body.classList.contains('fx-on') && !prefersReduced();
+(() => {
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  // The same grid gives all four glyphs a common baseline.
+  const digits = {
+    2: ['011111110','111111111','110000011','000000011','000000111','000011110','001111000','011100000','111000000','111111111','111111111'],
+    0: ['011111110','111111111','110000011','110000011','110000011','110000011','110000011','110000011','110000011','111111111','011111110'],
+    6: ['001111110','011111111','111000011','110000000','111111110','111111111','110000011','110000011','110000011','111111111','011111110']
+  };
+  const year = document.querySelector('#year');
+  const paths = Array(8).fill('');
+  [...year.textContent].forEach((n,index) => {
+    digits[n].forEach((row,y) => [...row].forEach((bit,x) => {
+      if (bit === '1') paths[(x*3+y*7+index)%8] += `M${index*10+x} ${y}h1v1h-1Z`;
+    }));
+  });
+  year.innerHTML = `<svg viewBox="0 0 39 11" role="img" aria-label="2026" shape-rendering="crispEdges">${paths.map((p,i) => `<path style="--index:${i}" fill="currentColor" d="${p}"/>`).join('')}</svg>`;
 
-  // 1. Monochrome Generative ASCII Interference Field
-  class AsciiField {
-    constructor(canvas, section) {
-      this.canvas = canvas;
-      this.section = section;
-      this.ctx = canvas.getContext('2d');
-      this.glyphs = [' ', ' ', ' ', '.', '·', ':', '-', '+', '/', '×', '#'];
-      this.mouse = { x: -9999, y: -9999, active: false };
-      this.t = 0;
-      this.raf = null;
-      this.resize();
-      window.addEventListener('resize', () => this.resize());
-      section.addEventListener('pointermove', (e) => {
-        const rect = this.canvas.getBoundingClientRect();
-        this.mouse.x = e.clientX - rect.left;
-        this.mouse.y = e.clientY - rect.top;
-        this.mouse.active = true;
-      });
-      section.addEventListener('pointerleave', () => {
-        this.mouse.active = false;
-      });
-    }
+  const art = document.querySelector('#art');
+  const image = art.querySelector('img');
+  const canvas = art.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  let glyphs = [];
+  let ascii = false;
+  let lastFrame = 0;
+  let raf;
+  let pulse = -2000;
+  const pointer = {x:-1000, y:-1000};
+  const dust = Array.from({length:190}, (_,i) => {
+    const angle = i * 2.4;
+    const r = .67 + Math.random() * .48;
+    return [500 + Math.cos(angle)*460*r, 390 + Math.sin(angle)*350*r, i%6];
+  });
 
-    resize() {
-      const rect = this.section.getBoundingClientRect();
-      this.w = Math.max(320, rect.width || window.innerWidth);
-      this.h = Math.max(320, rect.height || window.innerHeight);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      this.canvas.width = Math.floor(this.w * dpr);
-      this.canvas.height = Math.floor(this.h * dpr);
-      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-
-    start() {
-      if (this.raf) return;
-      const loop = () => {
-        this.raf = requestAnimationFrame(loop);
-        if (!fxEnabled()) {
-          this.ctx.clearRect(0, 0, this.w, this.h);
-          return;
-        }
-        const isDeck = document.body.classList.contains('mode-deck');
-        if (isDeck && !this.section.classList.contains('is-active')) return;
-        this.t += 0.022;
-        this.draw();
-      };
-      this.raf = requestAnimationFrame(loop);
-    }
-
-    draw() {
-      const ctx = this.ctx;
-      ctx.clearRect(0, 0, this.w, this.h);
-      const stepX = 24;
-      const stepY = 26;
-      ctx.font = '12px "JetBrains Mono", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      for (let y = 16; y < this.h; y += stepY) {
-        for (let x = 16; x < this.w; x += stepX) {
-          let v =
-            Math.sin(x * 0.012 + this.t) * Math.cos(y * 0.014 - this.t * 0.8) +
-            Math.sin((x + y) * 0.008 - this.t * 0.5) * 0.5;
-
-          let boost = 0;
-          if (this.mouse.active) {
-            const dx = x - this.mouse.x;
-            const dy = y - this.mouse.y;
-            const dist = Math.hypot(dx, dy);
-            if (dist < 165) {
-              boost = (1 - dist / 165) * 0.85;
-              v += Math.sin(dist * 0.09 - this.t * 3.2) * boost;
-            }
-          }
-
-          const norm = Math.max(0, Math.min(1, (v + 1.5) / 3));
-          const idx = Math.floor(norm * (this.glyphs.length - 1));
-          const ch = this.glyphs[idx];
-          if (ch === ' ') continue;
-
-          const alpha = boost > 0.3 ? 0.14 + boost * 0.22 : 0.06 + norm * 0.11;
-          ctx.fillStyle = `rgba(11, 11, 13, ${alpha.toFixed(2)})`;
-          ctx.fillText(ch, x, y);
-        }
-      }
+  function draw(time) {
+    ctx.clearRect(0,0,1000,800);
+    ctx.fillStyle = '#111';
+    const age = time - pulse;
+    const reduced = motion.matches;
+    const amount = reduced ? 0 : Math.max(0,1-age/580);
+    ctx.font = '15px monospace';
+    dust.forEach(([x,y,i],j) => {
+      const distance = Math.hypot(pointer.x-x,pointer.y-y);
+      const push = reduced ? 0 : Math.max(0, 1-distance/170);
+      const drift = reduced ? 0 : 6*Math.sin(time/1000+j);
+      ctx.globalAlpha = .18+i*.085;
+      ctx.fillText('·+.#:×'[i],x+(x-pointer.x)*push+drift+Math.sin(j)*amount*50,y+(y-pointer.y)*push+drift);
+    });
+    ctx.globalAlpha = 1;
+    if (!ascii) return;
+    ctx.font = 'bold 10px monospace';
+    for (const [x,y,char] of glyphs) {
+      const dx=x-pointer.x, dy=y-pointer.y;
+      const push = reduced ? 0 : Math.max(0,1-(dx*dx+dy*dy)/10500);
+      ctx.fillText(char,x+dx*push*.65+amount*Math.sin(y)*55,y+dy*push*.65);
     }
   }
-
+  function loadGlyphs() {
+    const sample = document.createElement('canvas');
+    sample.width = 150;
+    sample.height = 85;
+    const buffer = sample.getContext('2d');
+    buffer.drawImage(image,0,0,150,85);
+    try {
+      const pixels = buffer.getImageData(0,0,150,85).data;
+      const ramp = '  .:+*%#@█';
+      for (let i=0;i<pixels.length;i+=4) {
+        const char = ramp[Math.round((255-pixels[i])*9/255)];
+        if (char !== ' ') glyphs.push([50+(i/4%150)*6,75+Math.floor(i/600)*7.85,char]);
+      }
+    } catch {
+      // A file: preview may disallow canvas reads. Keep the pixel artwork visible.
+      art.disabled = true;
+      art.querySelector('.mode').hidden = true;
+    }
+    draw(performance.now());
+  }
+  if (image.complete && image.naturalWidth) loadGlyphs();
+  else image.onload = loadGlyphs;
+  art.onclick = () => {
+    ascii = !ascii;
+    art.setAttribute('aria-pressed',ascii);
+    pulse = performance.now();
+    draw(pulse);
+  };
+  art.onpointermove = event => {
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = (event.clientX-rect.left)*1000/rect.width;
+    pointer.y = (event.clientY-rect.top)*800/rect.height;
+  };
+  art.onpointerleave = () => { pointer.x = pointer.y = -1000; };
+  function tick(time) {
+    if (time-lastFrame>40) {
+      draw(time);
+      lastFrame=time;
+    }
+    if (!motion.matches) raf=requestAnimationFrame(tick);
+  }
+  let visible = false;
+  function sync() {
+    cancelAnimationFrame(raf);
+    if (visible) tick(performance.now());
+  }
+  new IntersectionObserver(([entry]) => { visible=entry.isIntersecting; sync(); }).observe(art);
+  motion.addEventListener('change',sync);
   // 2. Monochrome 4x4 Bayer Ordered-Dithering Procedural Pixel Art
   const BAYER_4X4 = [
     [0, 8, 2, 10],
@@ -111,7 +122,7 @@
       this.render();
 
       const setFocus = (focused) => {
-        if (prefersReduced()) return;
+        if (motion.matches) return;
         this.targetBlock = focused ? 2 : 6;
         if (!this.animating) this.step();
       };
@@ -213,244 +224,5 @@
       }
     }
   }
-
-  // 3. ASCII Glyph-Scramble Decode
-  const SCRAMBLE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/#[]*+';
-  function scrambleElement(el) {
-    if (!el || prefersReduced() || !fxEnabled()) return;
-    const target = el.dataset.scramble || el.textContent;
-    el.dataset.scramble = target;
-    let frame = 0;
-    const totalFrames = 18;
-    clearInterval(el._scrambleTimer);
-    el._scrambleTimer = setInterval(() => {
-      frame += 1;
-      const progress = frame / totalFrames;
-      const revealCount = Math.floor(progress * target.length);
-      let out = '';
-      for (let i = 0; i < target.length; i++) {
-        const ch = target[i];
-        if (i < revealCount || ch === ' ' || ch === '[' || ch === ']') {
-          out += ch;
-        } else {
-          out += SCRAMBLE_CHARS[(frame + i * 7) % SCRAMBLE_CHARS.length];
-        }
-      }
-      el.textContent = out;
-      if (frame >= totalFrames) {
-        clearInterval(el._scrambleTimer);
-        el.textContent = target;
-      }
-    }, 24);
-  }
-
-  // 4. Smooth Ease-Out Counter Rollup
-  function animateCount(el, target, suffix = '') {
-    if (!el) return;
-    if (prefersReduced()) {
-      el.textContent = `${target.toLocaleString('ru-RU')}${suffix}`;
-      return;
-    }
-    const duration = 580;
-    const start = performance.now();
-    const step = (now) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      const current = Math.round(target * eased);
-      el.textContent = `${current.toLocaleString('ru-RU')}${suffix}`;
-      if (t < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
-
-  // 5. Gradual Random-Pixel Assembly Logo (2026 / 2030)
-  class PixelLogoAssembler {
-    constructor(canvas, textEl, text) {
-      this.canvas = canvas;
-      this.textEl = textEl;
-      this.text = text;
-      this.stackEl = canvas ? canvas.parentElement : null;
-      this.ctx = canvas ? canvas.getContext('2d') : null;
-      this.blocks = [];
-      this.ambient = [];
-      this.cell = 6;
-      this.w = 0;
-      this.h = 0;
-      this.raf = null;
-      this.startTime = 0;
-      this.duration = 1650;
-      this.ready = false;
-
-      if (!this.canvas || !this.textEl || !this.ctx) return;
-
-      this.canvas.addEventListener('click', () => this.play());
-
-      let resizeTimer = null;
-      window.addEventListener('resize', () => {
-        clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(() => {
-          if (this.buildBlocks()) {
-            this.drawFrame(1);
-          }
-        }, 120);
-      });
-
-      const init = () => {
-        if (this.buildBlocks()) {
-          this.ready = true;
-          if (this.stackEl) this.stackEl.classList.add('is-pixel-canvas-ready');
-          this.play();
-        }
-      };
-
-      if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(init);
-      } else {
-        init();
-      }
-    }
-
-    buildBlocks() {
-      const rect = this.textEl.getBoundingClientRect();
-      const w = Math.round(rect.width);
-      const h = Math.round(rect.height);
-      if (w < 12 || h < 12) return false;
-
-      this.w = w;
-      this.h = h;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      this.dpr = dpr;
-      this.canvas.width = Math.floor(w * dpr);
-      this.canvas.height = Math.floor(h * dpr);
-      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const cs = window.getComputedStyle(this.textEl);
-      const fontSize = parseFloat(cs.fontSize) || 120;
-      const cell = Math.max(4, Math.round(fontSize / 26));
-      this.cell = cell;
-
-      const off = document.createElement('canvas');
-      off.width = w;
-      off.height = h;
-      const octx = off.getContext('2d');
-      octx.clearRect(0, 0, w, h);
-      octx.font = `${cs.fontWeight || '700'} ${fontSize}px ${cs.fontFamily || '"Pixelify Sans", monospace'}`;
-      octx.textAlign = 'center';
-      octx.textBaseline = 'middle';
-      octx.fillStyle = '#0b0b0d';
-      octx.fillText(this.text, w / 2, h / 2);
-
-      const img = octx.getImageData(0, 0, w, h).data;
-      const blocks = [];
-
-      for (let y = 0; y < h; y += cell) {
-        for (let x = 0; x < w; x += cell) {
-          const sx = Math.min(w - 1, x + Math.floor(cell / 2));
-          const sy = Math.min(h - 1, y + Math.floor(cell / 2));
-          const alpha = img[(sy * w + sx) * 4 + 3];
-          if (alpha > 85) {
-            const appearAt = 0.04 + Math.random() * 0.78;
-            const settleDur = 0.14;
-            const angle = Math.random() * Math.PI * 2;
-            const distCells = 2 + Math.floor(Math.random() * 5);
-            const dx = Math.round(Math.cos(angle) * distCells) * cell;
-            const dy = Math.round(Math.sin(angle) * distCells) * cell;
-            blocks.push({ x, y, dx, dy, appearAt, settleDur });
-          }
-        }
-      }
-
-      const ambient = [];
-      const cols = Math.max(1, Math.floor(w / cell));
-      const rows = Math.max(1, Math.floor(h / cell));
-      const noiseCount = Math.min(60, Math.floor((cols * rows) * 0.06));
-      for (let i = 0; i < noiseCount; i++) {
-        ambient.push({
-          x: Math.floor(Math.random() * cols) * cell,
-          y: Math.floor(Math.random() * rows) * cell,
-          start: Math.random() * 0.65,
-          life: 0.15 + Math.random() * 0.25,
-        });
-      }
-
-      this.blocks = blocks;
-      this.ambient = ambient;
-      return blocks.length > 0;
-    }
-
-    play() {
-      if (!this.blocks.length) {
-        if (this.buildBlocks()) {
-          this.ready = true;
-          if (this.stackEl) this.stackEl.classList.add('is-pixel-canvas-ready');
-        } else {
-          return;
-        }
-      }
-      if (this.raf) {
-        cancelAnimationFrame(this.raf);
-        this.raf = null;
-      }
-      if (prefersReduced()) {
-        this.drawFrame(1);
-        return;
-      }
-      this.startTime = performance.now();
-      const tick = (now) => {
-        const p = Math.min(1, (now - this.startTime) / this.duration);
-        this.drawFrame(p);
-        if (p < 1) {
-          this.raf = requestAnimationFrame(tick);
-        } else {
-          this.raf = null;
-        }
-      };
-      this.raf = requestAnimationFrame(tick);
-    }
-
-    drawFrame(progress) {
-      const ctx = this.ctx;
-      const cell = this.cell;
-      const drawSize = Math.max(2, cell - 0.35);
-      ctx.clearRect(0, 0, this.w, this.h);
-
-      // Ambient sparse noise pixels vanishing as assembly nears completion
-      if (progress < 0.92) {
-        for (let i = 0; i < this.ambient.length; i++) {
-          const n = this.ambient[i];
-          if (progress >= n.start && progress <= n.start + n.life) {
-            ctx.fillStyle = '#d8d8dc';
-            ctx.fillRect(n.x, n.y, drawSize, drawSize);
-          }
-        }
-      }
-
-      for (let i = 0; i < this.blocks.length; i++) {
-        const b = this.blocks[i];
-        if (progress < b.appearAt) continue;
-
-        const local = Math.min(1, (progress - b.appearAt) / b.settleDur);
-        const eased = 1 - Math.pow(1 - local, 3);
-        const curX = Math.round((b.x + b.dx * (1 - eased)) / cell) * cell;
-        const curY = Math.round((b.y + b.dy * (1 - eased)) / cell) * cell;
-
-        if (local < 0.35) {
-          ctx.fillStyle = '#d8d8dc';
-        } else if (local < 0.72) {
-          ctx.fillStyle = '#6b6b73';
-        } else {
-          ctx.fillStyle = '#0b0b0d';
-        }
-        ctx.fillRect(curX, curY, drawSize, drawSize);
-      }
-    }
-  }
-
-  window.ITOGI_FX = {
-    AsciiField,
-    PixelArtwork,
-    PixelLogoAssembler,
-    scrambleElement,
-    animateCount,
-  };
+  window.PixelArtwork = PixelArtwork;
 })();
